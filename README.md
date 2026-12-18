@@ -162,4 +162,4 @@ web:
 mvn clean test package
 ```
 
-构建产物位于 `target/GBCServerPlugin-0.1.0.jar`。
+构建产物位于 `target/GBCServerPlugin-0.1.1.jar`。

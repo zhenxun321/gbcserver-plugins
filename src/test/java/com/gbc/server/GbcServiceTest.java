@@ -11,16 +11,24 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
@@ -242,15 +250,182 @@ public class GbcServiceTest {
         }
     }
 
+    @Test
+    public void testRegisterCannotTakeoverPasswordlessAccount() throws Exception {
+        // 管理员预先添加无密码白名单账号
+        assertTrue(service.updateUserStatus("Victim_01", "active"));
+        try {
+            service.registerPlayer("Victim_01", "hijack123", "active");
+            fail("公开注册不应允许覆盖无密码白名单账号");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("已存在"));
+        }
+    }
+
+    @Test
+    public void testBannedUserCannotRedeemCouponAndMalformedExpiryFailsClosed() throws Exception {
+        service.registerPlayer("BanPlayer", "pass1234", "active");
+        service.createCoupon("BANCHECK",
+                Collections.singletonList(new Models.CouponReward("minecraft:diamond", 1)),
+                null, 7, false);
+        assertTrue(service.updateUserStatus("BanPlayer", "banned"));
+        Models.RedeemResult denied = service.redeemCoupon("BanPlayer", "BANCHECK");
+        assertFalse(denied.success);
+        assertTrue(denied.message.contains("封禁"));
+
+        // 损坏 expires_at 应 fail-closed 拒绝兑换
+        service.registerPlayer("GoodPlayer", "pass1234", "active");
+        db.inTransaction(new DatabaseManager.SqlCallback<Void>() {
+            @Override
+            public Void execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE coupons SET expires_at = 'not-a-timestamp' WHERE code = 'BANCHECK'")) {
+                    ps.executeUpdate();
+                }
+                return null;
+            }
+        });
+        Models.RedeemResult broken = service.redeemCoupon("GoodPlayer", "BANCHECK");
+        assertFalse(broken.success);
+    }
+
+    @Test
+    public void testPointsOverflowAndClosedDatabaseGuard() throws Exception {
+        service.registerPlayer("RichPlayer", "pass1234", "active");
+        Models.UserProfile maxPts = service.adjustPoints("RichPlayer", Integer.MAX_VALUE, true);
+        assertEquals(Integer.MAX_VALUE, maxPts.points);
+        Models.UserProfile afterAdd = service.adjustPoints("RichPlayer", 100, false);
+        assertEquals(Integer.MAX_VALUE, afterAdd.points);
+
+        db.close();
+        try {
+            service.getUserByName("RichPlayer");
+            fail("关闭后的数据库不应静默重连");
+        } catch (SQLException expected) {
+            assertTrue(expected.getMessage().contains("已关闭"));
+        }
+        db = null;
+    }
+
+    @Test
+    public void testWebSecuritySetupProxyCsrfSessionInvalidationAndAdminPath() throws Exception {
+        int port;
+        try (ServerSocket ss = new ServerSocket(0)) {
+            port = ss.getLocalPort();
+        }
+        final YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("web.enabled", true);
+        cfg.set("web.bind-host", "127.0.0.1");
+        cfg.set("web.port", port);
+        cfg.set("web.admin-path", "/secret-panel");
+        cfg.set("web.trust-proxy-headers", false);
+        service.updateSettings(PluginSettings.fromConfig(cfg));
+
+        EmbeddedWebServer.ServerBridge bridge = new EmbeddedWebServer.ServerBridge() {
+            @Override
+            public Models.ServerSnapshot captureServerSnapshot() {
+                PluginSettings s = service.getSettings();
+                return new Models.ServerSnapshot("SecMC", "1.20.4", "Sec", 0, 20,
+                        Collections.<String>emptyList(), s.whitelistMode.name().toLowerCase(),
+                        s.shopEnabled, s.signInEnabled, s.couponEnabled, s.leaderboardEnabled,
+                        s.webAllowRegistration, "/admin".equals(s.webAdminPath));
+            }
+
+            @Override
+            public List<String> listServerMaterials() {
+                return Collections.singletonList("minecraft:diamond");
+            }
+
+            @Override
+            public boolean isValidMaterial(String itemId) {
+                return "minecraft:diamond".equals(itemId);
+            }
+
+            @Override
+            public void triggerDeliveryIfOnline(String playerName) {
+            }
+
+            @Override
+            public PluginSettings updateConfigFromWeb(JSONObject patch) {
+                PluginSettings next = PluginSettings.applyWebPatch(cfg, patch);
+                service.updateSettings(next);
+                return next;
+            }
+        };
+
+        EmbeddedWebServer web = new EmbeddedWebServer(service, bridge, Logger.getLogger("test-sec"));
+        web.start();
+        try {
+            String base = "http://127.0.0.1:" + port;
+            // 1. 自定义 admin-path 隐藏 /admin.html 并返回 defaultAdminPath=false
+            assertEquals(404, httpRaw("GET", base + "/admin.html", null, null).status);
+            HttpResp customAdmin = httpRaw("GET", base + "/secret-panel", null, null);
+            assertEquals(200, customAdmin.status);
+            assertNotNull(customAdmin.csp);
+
+            JSONObject status = httpJson("GET", base + "/api/status", null, null);
+            assertFalse(status.getBoolean("defaultAdminPath"));
+
+            // 2. 携带代理头时禁止 /api/admin/setup 防止公网抢注
+            Map<String, String> proxyHdr = new HashMap<>();
+            proxyHdr.put("X-Forwarded-For", "203.0.113.9");
+            HttpResp setupProxy = httpRaw("POST", base + "/api/admin/setup",
+                    "{\"username\":\"admin\",\"password\":\"AdminPass123\"}", null, proxyHdr);
+            assertEquals(403, setupProxy.status);
+
+            // 3. 跨站 Origin / Sec-Fetch-Site 拒绝 POST（使用原始 Socket 绕过 HttpURLConnection 对受限头的过滤）
+            assertEquals(403, rawSocketPostStatus(port, "/api/admin/setup",
+                    "Origin: https://evil.example.com\r\n",
+                    "{\"username\":\"admin\",\"password\":\"AdminPass123\"}"));
+
+            assertEquals(403, rawSocketPostStatus(port, "/api/admin/setup",
+                    "Sec-Fetch-Site: cross-site\r\n",
+                    "{\"username\":\"admin\",\"password\":\"AdminPass123\"}"));
+
+            // 4. 正常本机初始化管理员并登录，验证 UTC+0 时区可保存为 0
+            assertEquals(200, httpRaw("POST", base + "/api/admin/setup",
+                    "{\"username\":\"admin\",\"password\":\"AdminPass123\"}", null).status);
+            HttpResp adminLogin = httpRaw("POST", base + "/api/admin/login",
+                    "{\"username\":\"admin\",\"password\":\"AdminPass123\"}", null);
+            assertEquals(200, adminLogin.status);
+
+            JSONObject tzUpdate = httpJson("POST", base + "/api/admin/config",
+                    "{\"signTimezoneOffsetHours\":0}", adminLogin.cookie);
+            assertTrue(tzUpdate.getBoolean("success"));
+            assertEquals(0, tzUpdate.getJSONObject("config").getInt("signTimezoneOffsetHours"));
+
+            // 5. 管理员封禁玩家后，玩家旧 Session 立即失效
+            service.registerPlayer("SessUser", "pass1234", "active");
+            HttpResp playerLogin = httpRaw("POST", base + "/api/auth/login",
+                    "{\"username\":\"SessUser\",\"password\":\"pass1234\"}", null);
+            assertEquals(200, playerLogin.status);
+            assertEquals(200, httpRaw("GET", base + "/api/player/me", null, playerLogin.cookie).status);
+
+            HttpResp banResp = httpRaw("POST", base + "/api/admin/users/action",
+                    "{\"action\":\"ban\",\"username\":\"SessUser\"}", adminLogin.cookie);
+            assertEquals(200, banResp.status);
+            assertEquals(401, httpRaw("GET", base + "/api/player/me", null, playerLogin.cookie).status);
+
+            // 6. 操作不存在的玩家返回 404
+            HttpResp banMissing = httpRaw("POST", base + "/api/admin/users/action",
+                    "{\"action\":\"ban\",\"username\":\"NoSuchUser99\"}", adminLogin.cookie);
+            assertEquals(404, banMissing.status);
+        } finally {
+            web.stop();
+        }
+    }
+
     private static final class HttpResp {
         final int status;
         final String body;
         final String cookie;
+        final String csp;
 
-        HttpResp(int status, String body, String cookie) {
+        HttpResp(int status, String body, String cookie, String csp) {
             this.status = status;
             this.body = body;
             this.cookie = cookie;
+            this.csp = csp;
         }
     }
 
@@ -259,12 +434,22 @@ public class GbcServiceTest {
     }
 
     private static HttpResp httpRaw(String method, String url, String body, String cookie) throws Exception {
+        return httpRaw(method, url, body, cookie, null);
+    }
+
+    private static HttpResp httpRaw(String method, String url, String body, String cookie,
+                                    Map<String, String> extraHeaders) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod(method);
         conn.setConnectTimeout(3000);
         conn.setReadTimeout(3000);
         if (cookie != null) {
             conn.setRequestProperty("Cookie", cookie);
+        }
+        if (extraHeaders != null) {
+            for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
+                conn.setRequestProperty(e.getKey(), e.getValue());
+            }
         }
         if (body != null) {
             conn.setDoOutput(true);
@@ -286,6 +471,30 @@ public class GbcServiceTest {
         }
         String setCookie = conn.getHeaderField("Set-Cookie");
         String cookieVal = setCookie == null ? null : setCookie.split(";")[0];
-        return new HttpResp(code, new String(out.toByteArray(), StandardCharsets.UTF_8), cookieVal);
+        String csp = conn.getHeaderField("Content-Security-Policy");
+        return new HttpResp(code, new String(out.toByteArray(), StandardCharsets.UTF_8), cookieVal, csp);
+    }
+
+    private static int rawSocketPostStatus(int port, String path, String extraHeaders, String body) throws Exception {
+        byte[] bodyBytes = body.getBytes(StandardCharsets.UTF_8);
+        try (Socket socket = new Socket("127.0.0.1", port)) {
+            socket.setSoTimeout(3000);
+            String req = "POST " + path + " HTTP/1.1\r\n"
+                    + "Host: 127.0.0.1:" + port + "\r\n"
+                    + "Content-Type: application/json\r\n"
+                    + "Content-Length: " + bodyBytes.length + "\r\n"
+                    + "Connection: close\r\n"
+                    + extraHeaders
+                    + "\r\n";
+            OutputStream os = socket.getOutputStream();
+            os.write(req.getBytes(StandardCharsets.US_ASCII));
+            os.write(bodyBytes);
+            os.flush();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            String statusLine = reader.readLine();
+            assertNotNull(statusLine);
+            String[] parts = statusLine.split(" ");
+            return Integer.parseInt(parts[1]);
+        }
     }
 }

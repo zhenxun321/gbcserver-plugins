@@ -99,6 +99,7 @@ public final class ItemDeliveryService {
                     scheduler.runPlayerTask(player, new Runnable() {
                         @Override
                         public void run() {
+                            boolean handedOffToAsyncCleanup = false;
                             try {
                                 if (!player.isOnline()) {
                                     return;
@@ -110,27 +111,42 @@ public final class ItemDeliveryService {
                                     }
                                 }
                                 if (!completedIds.isEmpty()) {
-                                    scheduler.runAsync(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            for (Long id : completedIds) {
+                                    handedOffToAsyncCleanup = true;
+                                    try {
+                                        scheduler.runAsync(new Runnable() {
+                                            @Override
+                                            public void run() {
                                                 try {
-                                                    service.completePendingDelivery(id);
-                                                } catch (SQLException ex) {
-                                                    logger.log(Level.WARNING, "核销已发货账本记录失败 id=" + id, ex);
+                                                    for (Long id : completedIds) {
+                                                        try {
+                                                            service.completePendingDelivery(id);
+                                                        } catch (SQLException ex) {
+                                                            logger.log(Level.WARNING, "核销已发货账本记录失败 id=" + id, ex);
+                                                        }
+                                                    }
+                                                } finally {
+                                                    deliveringPlayers.remove(playerId);
                                                 }
                                             }
-                                        }
-                                    });
+                                        });
+                                    } catch (Throwable ex) {
+                                        handedOffToAsyncCleanup = false;
+                                        throw ex;
+                                    }
                                 }
                             } finally {
-                                deliveringPlayers.remove(playerId);
+                                if (!handedOffToAsyncCleanup) {
+                                    deliveringPlayers.remove(playerId);
+                                }
                             }
                         }
                     });
                 } catch (SQLException ex) {
                     deliveringPlayers.remove(playerId);
                     logger.log(Level.WARNING, "读取玩家待发货列表失败: " + playerName, ex);
+                } catch (Throwable ex) {
+                    deliveringPlayers.remove(playerId);
+                    logger.log(Level.WARNING, "调度玩家发货任务失败: " + playerName, ex);
                 }
             }
         });
@@ -161,6 +177,12 @@ public final class ItemDeliveryService {
             totalCount += reward.amount;
         }
 
+        if (!hasInventorySpace(player, stacks)) {
+            player.sendMessage(ChatColor.YELLOW + "[GBC] 背包空间不足，物品（" + delivery.sourceLabel
+                    + "）已安全保留在待领账本中，请清理背包后重新进服领取。");
+            return false;
+        }
+
         for (ItemStack stack : stacks) {
             Map<Integer, ItemStack> leftovers = player.getInventory().addItem(stack);
             for (ItemStack left : leftovers.values()) {
@@ -170,6 +192,40 @@ public final class ItemDeliveryService {
         player.saveData();
         player.sendMessage(ChatColor.GREEN + "[GBC] 已发放物品（" + delivery.sourceLabel + "）：共 "
                 + delivery.items.size() + " 种，" + totalCount + " 个。");
+        return true;
+    }
+
+    private static boolean hasInventorySpace(Player player, List<ItemStack> stacks) {
+        ItemStack[] contents = player.getInventory().getStorageContents();
+        ItemStack[] simulated = new ItemStack[contents.length];
+        for (int i = 0; i < contents.length; i++) {
+            simulated[i] = contents[i] == null ? null : contents[i].clone();
+        }
+        for (ItemStack toAdd : stacks) {
+            int remaining = toAdd.getAmount();
+            int maxStack = Math.max(1, toAdd.getMaxStackSize());
+            for (int i = 0; i < simulated.length && remaining > 0; i++) {
+                ItemStack slot = simulated[i];
+                if (slot != null && slot.isSimilar(toAdd) && slot.getAmount() < maxStack) {
+                    int space = maxStack - slot.getAmount();
+                    int put = Math.min(space, remaining);
+                    slot.setAmount(slot.getAmount() + put);
+                    remaining -= put;
+                }
+            }
+            for (int i = 0; i < simulated.length && remaining > 0; i++) {
+                if (simulated[i] == null || simulated[i].getType() == Material.AIR) {
+                    int put = Math.min(maxStack, remaining);
+                    ItemStack placed = toAdd.clone();
+                    placed.setAmount(put);
+                    simulated[i] = placed;
+                    remaining -= put;
+                }
+            }
+            if (remaining > 0) {
+                return false;
+            }
+        }
         return true;
     }
 }

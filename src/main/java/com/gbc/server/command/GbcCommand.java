@@ -130,6 +130,10 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             return;
         }
         final Player player = (Player) sender;
+        if (!player.hasPermission("gbc.use")) {
+            player.sendMessage(ChatColor.RED + "[GBC] 权限不足。");
+            return;
+        }
         scheduler.runAsync(new Runnable() {
             @Override
             public void run() {
@@ -158,6 +162,10 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
     }
 
     private void handleTop(final CommandSender sender, final String sortBy) {
+        if (sender instanceof Player && !sender.hasPermission("gbc.use")) {
+            sender.sendMessage(ChatColor.RED + "[GBC] 权限不足。");
+            return;
+        }
         if (!service.getSettings().leaderboardEnabled) {
             sender.sendMessage(ChatColor.YELLOW + "[GBC] 排行榜功能当前未启用（可在 config.yml 或 Web 管理端开启）。");
             return;
@@ -203,6 +211,10 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             return;
         }
         final Player player = (Player) sender;
+        if (!player.hasPermission("gbc.use")) {
+            player.sendMessage(ChatColor.RED + "[GBC] 权限不足。");
+            return;
+        }
         if (args.length != 2) {
             player.sendMessage(ChatColor.YELLOW + "用法: /gbc passwd <6-72位新密码>（用于登录插件内嵌 Web 门户）");
             return;
@@ -213,6 +225,7 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             public void run() {
                 try {
                     service.setPlayerPassword(player.getName(), newPassword);
+                    plugin.invalidatePlayerWebSessions(player.getName());
                     scheduler.runPlayerTask(player, new Runnable() {
                         @Override
                         public void run() {
@@ -261,6 +274,7 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
                     public void run() {
                         try {
                             service.setAdminAccount(adminUser, adminPass);
+                            plugin.invalidateAdminWebSessions();
                             reply(sender, ChatColor.GREEN + "[GBC] Web 管理员账号已设置为: " + adminUser);
                         } catch (IllegalArgumentException ex) {
                             reply(sender, ChatColor.RED + "[GBC] " + ex.getMessage());
@@ -304,8 +318,14 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
                         ok = service.updateUserStatus(target, "active");
                     } else if ("ban".equals(op)) {
                         ok = service.updateUserStatus(target, "banned");
+                        if (ok) {
+                            plugin.invalidatePlayerWebSessions(target);
+                        }
                     } else if ("del".equals(op) || "delete".equals(op)) {
                         ok = service.deleteUser(target);
+                        if (ok) {
+                            plugin.invalidatePlayerWebSessions(target);
+                        }
                     } else {
                         reply(sender, ChatColor.YELLOW + "支持的操作: add, ban, unban, del");
                         return;

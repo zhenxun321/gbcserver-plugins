@@ -15,7 +15,7 @@
     <div class="row">
       <span class="muted" id="nav-user"></span>
       <button class="btn secondary sm hidden" id="logout-btn" onclick="logout()">退出登录</button>
-      <a class="muted" href="/admin">管理端</a>
+      <a class="muted" id="admin-link" href="/admin">管理端</a>
     </div>
   </header>
 
@@ -151,8 +151,17 @@
       return Math.floor(s / 3600) + ' 小时 ' + Math.floor((s % 3600) / 60) + ' 分钟';
     }
     async function api(url, opts) {
-      const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
-      return res.json();
+      try {
+        const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
+        const text = await res.text();
+        try {
+          return text ? JSON.parse(text) : { success: res.ok };
+        } catch (e) {
+          return { success: false, message: '服务端返回了非 JSON 响应 (HTTP ' + res.status + ')' };
+        }
+      } catch (e) {
+        return { success: false, message: '网络请求失败，请检查服务端连接' };
+      }
     }
     function switchAuth(tab) {
       document.getElementById('login-box').classList.toggle('hidden', tab !== 'login');
@@ -210,6 +219,7 @@
         ? '当前在线玩家: ' + data.players.join(', ')
         : '当前暂无玩家在线';
       document.getElementById('tab-register').classList.toggle('hidden', !siteFeatures.allowRegistration);
+      document.getElementById('admin-link').classList.toggle('hidden', data.defaultAdminPath === false);
       applyFeatureVisibility();
     }
     async function loadMe() {
@@ -273,10 +283,14 @@
           <div class="muted">${esc(it.description || '')}</div>
           <div class="row" style="justify-content:space-between;margin-top:12px;">
             <strong>${it.points} 积分 · ${it.stock == null ? '无限库存' : ('库存 ' + it.stock)}</strong>
-            <button class="btn sm" onclick="buyItem('${esc(it.id)}')">购买</button>
+            <button class="btn sm" data-buy-id="${esc(it.id)}">购买</button>
           </div>
         </div>`).join('');
     }
+    document.getElementById('shop-list').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-buy-id]');
+      if (btn) buyItem(btn.dataset.buyId);
+    });
     async function buyItem(itemId) {
       const data = await api('/api/shop/purchase', { method:'POST', body: JSON.stringify({itemId}) });
       toast(data.message || '操作完成');

@@ -13,7 +13,6 @@ import com.gbc.server.storage.DatabaseManager;
 import com.gbc.server.web.EmbeddedWebServer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.json.JSONObject;
 
@@ -36,6 +35,10 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
     private PlayerEventListener playerListener;
     private ShopGuiManager shopGuiManager;
     private EmbeddedWebServer webServer;
+    private final Object configLock = new Object();
+    private volatile String cachedServerVersion = "";
+    private volatile String cachedServerMotd = "";
+    private volatile int cachedMaxPlayers = 0;
 
     @Override
     public void onEnable() {
@@ -63,6 +66,9 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         getServer().getPluginManager().registerEvents(playerListener, this);
         getServer().getPluginManager().registerEvents(shopGuiManager, this);
 
+        refreshCachedServerMeta();
+        playerListener.seedOnlinePlayers(Bukkit.getOnlinePlayers());
+
         PluginCommand gbcCmd = getCommand("gbc");
         if (gbcCmd != null) {
             GbcCommand executor = new GbcCommand(this, gbcService, shopGuiManager, scheduler);
@@ -78,6 +84,7 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         scheduler.runSyncTimer(new Runnable() {
             @Override
             public void run() {
+                refreshCachedServerMeta();
                 playerListener.flushAllOnlineAsync();
             }
         }, flushTicks, flushTicks);
@@ -109,10 +116,30 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
     }
 
     public void reloadPluginConfig() {
-        reloadConfig();
-        PluginSettings next = PluginSettings.fromConfig(getConfig());
-        gbcService.updateSettings(next);
-        startOrRestartWeb();
+        synchronized (configLock) {
+            reloadConfig();
+            PluginSettings next = PluginSettings.fromConfig(getConfig());
+            gbcService.updateSettings(next);
+            startOrRestartWeb();
+        }
+    }
+
+    public void invalidatePlayerWebSessions(String username) {
+        if (webServer != null) {
+            webServer.invalidatePlayerSessions(username);
+        }
+    }
+
+    public void invalidateAdminWebSessions() {
+        if (webServer != null) {
+            webServer.invalidateAllAdminSessions();
+        }
+    }
+
+    private void refreshCachedServerMeta() {
+        this.cachedServerVersion = Bukkit.getVersion();
+        this.cachedServerMotd = Bukkit.getMotd();
+        this.cachedMaxPlayers = Bukkit.getMaxPlayers();
     }
 
     private void startOrRestartWeb() {
@@ -122,6 +149,9 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         PluginSettings s = gbcService.getSettings();
         if (!s.webEnabled) {
             webServer.stop();
+            return;
+        }
+        if (webServer.isListeningOn(s.webBindHost, s.webPort)) {
             return;
         }
         try {
@@ -136,23 +166,23 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
     @Override
     public Models.ServerSnapshot captureServerSnapshot() {
         PluginSettings s = gbcService.getSettings();
-        List<String> names = new ArrayList<>();
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            names.add(p.getName());
-        }
+        List<String> names = playerListener != null
+                ? playerListener.getOnlinePlayerNamesSnapshot()
+                : new ArrayList<String>();
         return new Models.ServerSnapshot(
                 s.serverName,
-                Bukkit.getVersion(),
-                Bukkit.getMotd(),
+                cachedServerVersion,
+                cachedServerMotd,
                 names.size(),
-                Bukkit.getMaxPlayers(),
+                cachedMaxPlayers,
                 names,
                 s.whitelistMode.name().toLowerCase(),
                 s.shopEnabled,
                 s.signInEnabled,
                 s.couponEnabled,
                 s.leaderboardEnabled,
-                s.webAllowRegistration
+                s.webAllowRegistration,
+                "/admin".equals(s.webAdminPath)
         );
     }
 
@@ -177,10 +207,12 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
     }
 
     @Override
-    public synchronized PluginSettings updateConfigFromWeb(JSONObject patch) {
-        PluginSettings next = PluginSettings.applyWebPatch(getConfig(), patch);
-        saveConfig();
-        gbcService.updateSettings(next);
-        return next;
+    public PluginSettings updateConfigFromWeb(JSONObject patch) {
+        synchronized (configLock) {
+            PluginSettings next = PluginSettings.applyWebPatch(getConfig(), patch);
+            saveConfig();
+            gbcService.updateSettings(next);
+            return next;
+        }
     }
 }

@@ -7,6 +7,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Method;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 
 /**
  * Bukkit / Spigot / Paper / Purpur / Leaves / Folia 统一调度兼容层。
@@ -67,54 +68,70 @@ public final class SchedulerCompat {
     }
 
     public void runAsync(Runnable task) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
         if (foliaServer) {
             try {
                 Object scheduler = getAsyncSchedulerMethod.invoke(null);
                 asyncRunNowMethod.invoke(scheduler, plugin, asTaskConsumer(task));
-                return;
-            } catch (Throwable ignored) {
-                // 回退至标准 Bukkit 调度器
+            } catch (Throwable ex) {
+                plugin.getLogger().log(Level.WARNING, "Folia 异步调度执行失败", ex);
             }
+            return;
         }
         Bukkit.getScheduler().runTaskAsynchronously(plugin, task);
     }
 
     public void runSync(Runnable task) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
         if (foliaServer) {
             try {
                 Object scheduler = getGlobalRegionSchedulerMethod.invoke(null);
                 globalExecuteMethod.invoke(scheduler, plugin, task);
-                return;
-            } catch (Throwable ignored) {
-                // 回退至标准 Bukkit 调度器
+            } catch (Throwable ex) {
+                plugin.getLogger().log(Level.WARNING, "Folia 全局区域调度执行失败", ex);
             }
+            return;
         }
         Bukkit.getScheduler().runTask(plugin, task);
     }
 
     public void runPlayerTask(Player player, Runnable task) {
-        if (foliaServer && player != null) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        if (foliaServer) {
+            if (player == null) {
+                runSync(task);
+                return;
+            }
             try {
                 Object scheduler = getEntitySchedulerMethod.invoke(player);
                 entityRunMethod.invoke(scheduler, plugin, asTaskConsumer(task), null);
-                return;
-            } catch (Throwable ignored) {
-                // 回退至标准 Bukkit 调度器
+            } catch (Throwable ex) {
+                plugin.getLogger().log(Level.WARNING, "Folia 实体调度执行失败", ex);
             }
+            return;
         }
         Bukkit.getScheduler().runTask(plugin, task);
     }
 
     public void runSyncTimer(Runnable task, long delayTicks, long periodTicks) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
         if (foliaServer) {
             try {
                 Object scheduler = getGlobalRegionSchedulerMethod.invoke(null);
                 globalRunAtFixedRateMethod.invoke(
                         scheduler, plugin, asTaskConsumer(task), Math.max(1L, delayTicks), Math.max(1L, periodTicks));
-                return;
-            } catch (Throwable ignored) {
-                // 回退至标准 Bukkit 调度器
+            } catch (Throwable ex) {
+                plugin.getLogger().log(Level.WARNING, "Folia 定时任务调度失败", ex);
             }
+            return;
         }
         Bukkit.getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);
     }

@@ -1,5 +1,5 @@
 name: GBCServerPlugin
-version: 0.1.0
+version: ${project.version}
 main: com.gbc.server.GBCServerPlugin
 api-version: '1.13'
 folia-supported: true

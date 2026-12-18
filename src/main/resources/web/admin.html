@@ -175,9 +175,22 @@
       const s = Math.floor((ms || 0) / 1000);
       return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
     }
+    function parseIntOr(val, fallback) {
+      const n = parseInt(val, 10);
+      return Number.isNaN(n) ? fallback : n;
+    }
     async function api(url, opts) {
-      const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
-      return res.json();
+      try {
+        const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
+        const text = await res.text();
+        try {
+          return text ? JSON.parse(text) : { success: res.ok };
+        } catch (e) {
+          return { success: false, message: '服务端返回了非 JSON 响应 (HTTP ' + res.status + ')' };
+        }
+      } catch (e) {
+        return { success: false, message: '网络请求失败，请检查服务端连接' };
+      }
     }
     function switchTab(name, btn) {
       ['users','config','shop','coupons'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
@@ -250,18 +263,18 @@
       const payload = {
         serverName: document.getElementById('cfg-server-name').value.trim(),
         whitelistMode: document.getElementById('cfg-wl-mode').value,
-        webAuthWindowMinutes: parseInt(document.getElementById('cfg-auth-mins').value, 10) || 30,
+        webAuthWindowMinutes: parseIntOr(document.getElementById('cfg-auth-mins').value, 30),
         signInEnabled: document.getElementById('cfg-signin').checked,
         shopEnabled: document.getElementById('cfg-shop').checked,
         couponEnabled: document.getElementById('cfg-coupon').checked,
         leaderboardEnabled: document.getElementById('cfg-leaderboard').checked,
         allowRegistration: document.getElementById('cfg-allow-reg').checked,
         autoCreateUserOnJoin: document.getElementById('cfg-auto-create').checked,
-        signBasePoints: parseInt(document.getElementById('cfg-base-pts').value, 10) || 0,
-        signStreakBonusPerDay: parseInt(document.getElementById('cfg-streak-pts').value, 10) || 0,
-        signMaxStreakBonus: parseInt(document.getElementById('cfg-max-streak').value, 10) || 0,
-        signTimezoneOffsetHours: parseInt(document.getElementById('cfg-tz').value, 10) || 8,
-        maxItemAmount: parseInt(document.getElementById('cfg-max-amt').value, 10) || 2304
+        signBasePoints: parseIntOr(document.getElementById('cfg-base-pts').value, 0),
+        signStreakBonusPerDay: parseIntOr(document.getElementById('cfg-streak-pts').value, 0),
+        signMaxStreakBonus: parseIntOr(document.getElementById('cfg-max-streak').value, 0),
+        signTimezoneOffsetHours: parseIntOr(document.getElementById('cfg-tz').value, 8),
+        maxItemAmount: parseIntOr(document.getElementById('cfg-max-amt').value, 2304)
       };
       const data = await api('/api/admin/config', { method:'POST', body: JSON.stringify(payload) });
       toast(data.message || (data.success ? '配置已保存' : '保存失败'));
@@ -283,9 +296,9 @@
           <td>${u.totalDays}天</td>
           <td>${fmtTime(u.onlineTimeMs)}</td>
           <td class="row">
-            <button class="btn secondary sm" onclick="givePoints('${esc(u.name)}')">改积分</button>
-            <button class="btn secondary sm" onclick="userAction('${esc(u.name)}','${u.status==='banned'?'unban':'ban'}')">${u.status==='banned'?'解封':'封禁'}</button>
-            <button class="btn danger sm" onclick="userAction('${esc(u.name)}','delete')">删除</button>
+            <button class="btn secondary sm" data-user-action="points" data-user="${esc(u.name)}">改积分</button>
+            <button class="btn secondary sm" data-user-action="${u.status==='banned'?'unban':'ban'}" data-user="${esc(u.name)}">${u.status==='banned'?'解封':'封禁'}</button>
+            <button class="btn danger sm" data-user-action="delete" data-user="${esc(u.name)}">删除</button>
           </td>
         </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无玩家</td></tr>';
     }
@@ -319,7 +332,7 @@
           <td>${it.amount}</td>
           <td>${it.points}</td>
           <td>${it.stock == null ? '无限' : it.stock}</td>
-          <td><button class="btn danger sm" onclick="deleteShop('${esc(it.id)}')">下架</button></td>
+          <td><button class="btn danger sm" data-shop-delete="${esc(it.id)}">下架</button></td>
         </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无商品</td></tr>';
     }
     async function addShopItem() {
@@ -349,7 +362,7 @@
           <td>${esc(c.designatedPlayer || '不限')}</td>
           <td><span class="badge ${c.used ? 'warn' : 'ok'}">${c.used ? '已使用' : '可用'}</span></td>
           <td>${esc((c.expiresAt || '').slice(0, 10))}</td>
-          <td><button class="btn danger sm" onclick="deleteCoupon('${esc(c.code)}')">删除</button></td>
+          <td><button class="btn danger sm" data-coupon-delete="${esc(c.code)}">删除</button></td>
         </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无兑换码</td></tr>';
     }
     async function createCoupon() {
@@ -366,10 +379,37 @@
       if (data.success) loadCoupons();
     }
     async function deleteCoupon(code) {
+      if (!confirm('确认删除兑换码「' + code + '」吗？此操作不可撤销。')) return;
       const data = await api('/api/admin/coupons/delete', { method:'POST', body: JSON.stringify({code}) });
       toast(data.message || '操作完成');
       if (data.success) loadCoupons();
     }
+    document.getElementById('users-body').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-user-action]');
+      if (!btn) return;
+      const action = btn.dataset.userAction;
+      const username = btn.dataset.user;
+      if (action === 'points') {
+        givePoints(username);
+      } else if (action === 'delete') {
+        if (confirm('确认删除玩家「' + username + '」及其签到/积分记录吗？此操作不可撤销。')) {
+          userAction(username, 'delete');
+        }
+      } else {
+        userAction(username, action);
+      }
+    });
+    document.getElementById('shop-body').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-shop-delete]');
+      if (!btn) return;
+      if (confirm('确认下架该商品吗？')) {
+        deleteShop(btn.dataset.shopDelete);
+      }
+    });
+    document.getElementById('coupons-body').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-coupon-delete]');
+      if (btn) deleteCoupon(btn.dataset.couponDelete);
+    });
     checkStatus();
   </script>
 </body>

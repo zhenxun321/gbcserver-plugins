@@ -63,18 +63,31 @@ public final class GbcService {
             public Models.UserProfile execute(Connection conn) throws SQLException {
                 Models.UserProfile existing = findUserByNameKeyTx(conn, nameKey);
                 if (existing != null) {
-                    try (PreparedStatement ps = conn.prepareStatement(
-                            "UPDATE users SET name = ?, last_login = ?, updated_at = ? WHERE id = ?")) {
-                        ps.setString(1, trimmed);
-                        ps.setString(2, nowIso);
-                        ps.setLong(3, now);
-                        ps.setLong(4, existing.id);
-                        ps.executeUpdate();
+                    if (realUuid != null && !uuidStr.equalsIgnoreCase(existing.uuid) && !uuidExistsForOtherTx(conn, uuidStr, existing.id)) {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "UPDATE users SET name = ?, uuid = ?, last_login = ?, updated_at = ? WHERE id = ?")) {
+                            ps.setString(1, trimmed);
+                            ps.setString(2, uuidStr);
+                            ps.setString(3, nowIso);
+                            ps.setLong(4, now);
+                            ps.setLong(5, existing.id);
+                            ps.executeUpdate();
+                        }
+                    } else {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "UPDATE users SET name = ?, last_login = ?, updated_at = ? WHERE id = ?")) {
+                            ps.setString(1, trimmed);
+                            ps.setString(2, nowIso);
+                            ps.setLong(3, now);
+                            ps.setLong(4, existing.id);
+                            ps.executeUpdate();
+                        }
                     }
                     ensureSignAccountTx(conn, existing.id, now);
                     return findUserByIdTx(conn, existing.id);
                 }
-                long userId = insertUserTx(conn, trimmed, nameKey, uuidStr, "", "active", nowIso, now);
+                String safeUuid = uuidExistsForOtherTx(conn, uuidStr, -1L) ? PasswordUtil.offlineUuid(trimmed) : uuidStr;
+                long userId = insertUserTx(conn, trimmed, nameKey, safeUuid, "", "active", nowIso, now);
                 ensureSignAccountTx(conn, userId, now);
                 return findUserByIdTx(conn, userId);
             }
@@ -103,15 +116,7 @@ public final class GbcService {
                     if (existing.hasPassword) {
                         throw new IllegalStateException("该游戏账号已注册");
                     }
-                    // 玩家先前已在服内自动建档但未设置网页密码：补全密码
-                    try (PreparedStatement ps = conn.prepareStatement(
-                            "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")) {
-                        ps.setString(1, hash);
-                        ps.setLong(2, now);
-                        ps.setLong(3, existing.id);
-                        ps.executeUpdate();
-                    }
-                    return findUserByIdTx(conn, existing.id);
+                    throw new IllegalStateException("该游戏账号已存在白名单记录，请在游戏内执行 /gbc passwd <密码> 设置网页密码，或联系管理员处理");
                 }
                 long userId = insertUserTx(conn, trimmed, nameKey, PasswordUtil.offlineUuid(trimmed), hash, safeStatus, nowIso, now);
                 ensureSignAccountTx(conn, userId, now);
@@ -352,7 +357,8 @@ public final class GbcService {
                     return null;
                 }
                 ensureSignAccountTx(conn, existing.id, now);
-                int nextPoints = absolute ? Math.max(0, delta) : Math.max(0, existing.points + delta);
+                long computed = absolute ? (long) delta : ((long) existing.points + (long) delta);
+                int nextPoints = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, computed));
                 try (PreparedStatement ps = conn.prepareStatement(
                         "UPDATE sign_accounts SET points = ?, updated_at = ? WHERE user_id = ?")) {
                     ps.setInt(1, nextPoints);
@@ -402,9 +408,10 @@ public final class GbcService {
                 }
                 int nextConsecutive = yesterdayStr.equals(user.lastSign) ? (user.consecutiveDays + 1) : 1;
                 int nextTotal = user.totalDays + 1;
-                int bonus = Math.min(settings.signMaxStreakBonus, Math.max(0, nextConsecutive - 1) * settings.signStreakBonusPerDay);
-                int earned = settings.signBasePoints + bonus;
-                int nextPoints = user.points + earned;
+                long rawBonus = Math.max(0L, (long) (nextConsecutive - 1)) * (long) settings.signStreakBonusPerDay;
+                int bonus = (int) Math.min((long) settings.signMaxStreakBonus, rawBonus);
+                int earned = (int) Math.min(Integer.MAX_VALUE, (long) settings.signBasePoints + (long) bonus);
+                int nextPoints = (int) Math.min(Integer.MAX_VALUE, (long) user.points + (long) earned);
 
                 try (PreparedStatement ps = conn.prepareStatement(
                         "UPDATE sign_accounts SET total_days = ?, consecutive_days = ?, last_sign = ?, points = ?, updated_at = ? WHERE user_id = ?")) {
@@ -738,6 +745,10 @@ public final class GbcService {
         return db.inTransaction(new DatabaseManager.SqlCallback<Models.RedeemResult>() {
             @Override
             public Models.RedeemResult execute(Connection conn) throws SQLException {
+                Models.UserProfile user = findUserByNameKeyTx(conn, nameKey);
+                if (user != null && "banned".equals(user.status)) {
+                    return new Models.RedeemResult(false, "账号已被封禁，无法使用兑换码。", -1, null);
+                }
                 String actualCode;
                 String designated;
                 String expiresAt;
@@ -765,7 +776,8 @@ public final class GbcService {
                     if (exp.toEpochMilli() <= now) {
                         return new Models.RedeemResult(false, "该兑换码已过期。", -1, null);
                     }
-                } catch (Exception ignored) {
+                } catch (Exception ex) {
+                    return new Models.RedeemResult(false, "兑换码有效期配置异常，无法使用。", -1, null);
                 }
                 if (designated != null && !designated.trim().isEmpty()
                         && !PasswordUtil.normalizeNameKey(designated).equals(nameKey)) {
@@ -1107,6 +1119,16 @@ public final class GbcService {
             list.add(new Models.CouponReward(obj.getString("itemId"), obj.getInt("amount")));
         }
         return list;
+    }
+
+    private static boolean uuidExistsForOtherTx(Connection conn, String uuid, long excludeUserId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT id FROM users WHERE uuid = ? AND id != ? LIMIT 1")) {
+            ps.setString(1, uuid);
+            ps.setLong(2, excludeUserId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     private static String normalizeStatus(String status) {

@@ -297,12 +297,23 @@ public final class Models {
         public final boolean couponEnabled;
         public final boolean leaderboardEnabled;
         public final boolean allowRegistration;
+        public final boolean defaultAdminPath;
 
         public ServerSnapshot(String serverName, String version, String motd,
                               int onlinePlayers, int maxPlayers, List<String> playerNames,
                               String whitelistMode, boolean shopEnabled, boolean signInEnabled,
                               boolean couponEnabled, boolean leaderboardEnabled,
                               boolean allowRegistration) {
+            this(serverName, version, motd, onlinePlayers, maxPlayers, playerNames,
+                    whitelistMode, shopEnabled, signInEnabled, couponEnabled,
+                    leaderboardEnabled, allowRegistration, true);
+        }
+
+        public ServerSnapshot(String serverName, String version, String motd,
+                              int onlinePlayers, int maxPlayers, List<String> playerNames,
+                              String whitelistMode, boolean shopEnabled, boolean signInEnabled,
+                              boolean couponEnabled, boolean leaderboardEnabled,
+                              boolean allowRegistration, boolean defaultAdminPath) {
             this.serverName = serverName;
             this.version = version;
             this.motd = motd;
@@ -315,6 +326,7 @@ public final class Models {
             this.couponEnabled = couponEnabled;
             this.leaderboardEnabled = leaderboardEnabled;
             this.allowRegistration = allowRegistration;
+            this.defaultAdminPath = defaultAdminPath;
         }
 
         public JSONObject toJson() {
@@ -331,6 +343,7 @@ public final class Models {
             obj.put("couponEnabled", couponEnabled);
             obj.put("leaderboardEnabled", leaderboardEnabled);
             obj.put("allowRegistration", allowRegistration);
+            obj.put("defaultAdminPath", defaultAdminPath);
             return obj;
         }
     }

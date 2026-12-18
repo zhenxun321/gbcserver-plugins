@@ -18,6 +18,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -40,6 +41,9 @@ import java.util.logging.Logger;
  */
 public final class EmbeddedWebServer {
     private static final int MAX_BODY_BYTES = 64 * 1024;
+    private static final int MAX_FAILURE_ENTRIES = 4096;
+    private static final int MAX_SESSION_ENTRIES = 4096;
+    private static final long PRUNE_INTERVAL_MS = 60_000L;
     private static final String PLAYER_COOKIE = "gbc_player_session";
     private static final String ADMIN_COOKIE = "gbc_admin_session";
 
@@ -64,6 +68,7 @@ public final class EmbeddedWebServer {
     private static final class FailureWindow {
         int count;
         long lockedUntil;
+        long lastTouchedAt;
     }
 
     private final GbcService service;
@@ -73,6 +78,7 @@ public final class EmbeddedWebServer {
     private final Map<String, SessionInfo> playerSessions = new ConcurrentHashMap<>();
     private final Map<String, SessionInfo> adminSessions = new ConcurrentHashMap<>();
     private final Map<String, FailureWindow> loginFailures = new ConcurrentHashMap<>();
+    private volatile long lastPruneAt = 0L;
 
     private HttpServer httpServer;
     private ExecutorService executor;
@@ -130,8 +136,29 @@ public final class EmbeddedWebServer {
         return httpServer != null;
     }
 
+    public synchronized boolean isListeningOn(String host, int port) {
+        return httpServer != null && boundHost != null && boundHost.equals(host) && boundPort == port;
+    }
+
     public synchronized int getBoundPort() {
         return boundPort;
+    }
+
+    public void invalidatePlayerSessions(String username) {
+        String key = PasswordUtil.normalizeNameKey(username);
+        if (key.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<String, SessionInfo> entry : playerSessions.entrySet()) {
+            SessionInfo info = entry.getValue();
+            if (info != null && PasswordUtil.normalizeNameKey(info.principal).equals(key)) {
+                playerSessions.remove(entry.getKey());
+            }
+        }
+    }
+
+    public void invalidateAllAdminSessions() {
+        adminSessions.clear();
     }
 
     private final class RootHandler implements HttpHandler {
@@ -155,6 +182,7 @@ public final class EmbeddedWebServer {
             path = "/";
         }
         PluginSettings settings = service.getSettings();
+        pruneStateMapsIfNeeded();
 
         // 静态页面与样式
         if ("GET".equals(method)) {
@@ -162,7 +190,7 @@ public final class EmbeddedWebServer {
                 sendStaticResource(ex, "/web/index.html", "text/html; charset=utf-8");
                 return;
             }
-            if (path.equals(settings.webAdminPath) || path.equals(settings.webAdminPath + "/") || "/admin.html".equals(path)) {
+            if (path.equals(settings.webAdminPath) || path.equals(settings.webAdminPath + "/")) {
                 sendStaticResource(ex, "/web/admin.html", "text/html; charset=utf-8");
                 return;
             }
@@ -170,6 +198,12 @@ public final class EmbeddedWebServer {
                 sendStaticResource(ex, "/web/app.css", "text/css; charset=utf-8");
                 return;
             }
+        }
+
+        // 对所有 POST 写接口执行同源 CSRF 校验
+        if ("POST".equals(method) && !isSameOriginAllowed(ex)) {
+            sendJson(ex, 403, errorJson("跨站请求已被拒绝"));
+            return;
         }
 
         // 公共 API
@@ -393,7 +427,7 @@ public final class EmbeddedWebServer {
             clearFailure(lockKey);
             String token = PasswordUtil.randomToken(32);
             long ttlMs = service.getSettings().webPlayerSessionMs;
-            playerSessions.put(token, new SessionInfo(profile.name, System.currentTimeMillis() + ttlMs));
+            putSessionBounded(playerSessions, token, new SessionInfo(profile.name, System.currentTimeMillis() + ttlMs));
             setSessionCookie(ex, PLAYER_COOKIE, token, (int) (ttlMs / 1000L));
 
             JSONObject res = new JSONObject();
@@ -413,8 +447,10 @@ public final class EmbeddedWebServer {
             return;
         }
         Models.UserProfile profile = service.getUserByName(playerName);
-        if (profile == null) {
-            sendJson(ex, 401, errorJson("账号不存在"));
+        if (profile == null || "banned".equals(profile.status)) {
+            invalidatePlayerSessions(playerName);
+            setSessionCookie(ex, PLAYER_COOKIE, "", 0);
+            sendJson(ex, 401, errorJson(profile == null ? "账号不存在" : "该账号已被封禁"));
             return;
         }
         JSONObject res = new JSONObject();
@@ -510,6 +546,13 @@ public final class EmbeddedWebServer {
                 sendJson(ex, 400, errorJson("原密码不正确"));
                 return;
             }
+            // 修改密码后吊销所有旧会话，并为当前会话签发新令牌
+            invalidatePlayerSessions(playerName);
+            String nextToken = PasswordUtil.randomToken(32);
+            long ttlMs = service.getSettings().webPlayerSessionMs;
+            putSessionBounded(playerSessions, nextToken, new SessionInfo(playerName, System.currentTimeMillis() + ttlMs));
+            setSessionCookie(ex, PLAYER_COOKIE, nextToken, (int) (ttlMs / 1000L));
+
             JSONObject res = new JSONObject();
             res.put("success", true);
             res.put("message", "密码修改成功");
@@ -538,7 +581,11 @@ public final class EmbeddedWebServer {
             sendJson(ex, 403, errorJson("管理员账号已初始化，如需重置请在服务器控制台执行 /gbc admin webpass"));
             return;
         }
-        InetAddress remote = ex.getRemoteAddress().getAddress();
+        if (service.getSettings().webTrustProxyHeaders || hasProxyHeaders(ex)) {
+            sendJson(ex, 403, errorJson("检测到反向代理配置或代理请求头，为防止公网抢注，请在服务端控制台执行 /gbc admin webpass <用户名> <密码>"));
+            return;
+        }
+        InetAddress remote = ex.getRemoteAddress() == null ? null : ex.getRemoteAddress().getAddress();
         if (remote == null || !remote.isLoopbackAddress()) {
             sendJson(ex, 403, errorJson("首次初始化仅允许本机连接；远程部署请在服务器控制台执行 /gbc admin webpass <用户名> <密码>"));
             return;
@@ -583,7 +630,7 @@ public final class EmbeddedWebServer {
         clearFailure(lockKey);
         String token = PasswordUtil.randomToken(32);
         long ttlMs = service.getSettings().webAdminSessionMs;
-        adminSessions.put(token, new SessionInfo(username, System.currentTimeMillis() + ttlMs));
+        putSessionBounded(adminSessions, token, new SessionInfo(username, System.currentTimeMillis() + ttlMs));
         setSessionCookie(ex, ADMIN_COOKIE, token, (int) (ttlMs / 1000L));
         JSONObject res = new JSONObject();
         res.put("success", true);
@@ -629,16 +676,30 @@ public final class EmbeddedWebServer {
             if ("create".equals(action)) {
                 String password = body.optString("password", "");
                 if (password.isEmpty()) {
-                    service.updateUserStatus(username, "active");
+                    if (!service.updateUserStatus(username, "active")) {
+                        sendJson(ex, 400, errorJson("用户名无效（需为 3-16 位字母、数字或下划线）"));
+                        return;
+                    }
                 } else {
                     service.registerPlayer(username, password, "active");
                 }
             } else if ("activate".equals(action) || "unban".equals(action)) {
-                service.updateUserStatus(username, "active");
+                if (!service.updateUserStatus(username, "active")) {
+                    sendJson(ex, 404, errorJson("玩家不存在或用户名无效"));
+                    return;
+                }
             } else if ("ban".equals(action)) {
-                service.updateUserStatus(username, "banned");
+                if (!service.updateUserStatus(username, "banned")) {
+                    sendJson(ex, 404, errorJson("玩家不存在"));
+                    return;
+                }
+                invalidatePlayerSessions(username);
             } else if ("delete".equals(action)) {
-                service.deleteUser(username);
+                if (!service.deleteUser(username)) {
+                    sendJson(ex, 404, errorJson("玩家不存在"));
+                    return;
+                }
+                invalidatePlayerSessions(username);
             } else if ("points".equals(action)) {
                 int delta = body.optInt("amount", 0);
                 boolean absolute = body.optBoolean("absolute", false);
@@ -648,6 +709,7 @@ public final class EmbeddedWebServer {
                 }
             } else if ("password".equals(action)) {
                 service.setPlayerPassword(username, body.optString("password", ""));
+                invalidatePlayerSessions(username);
             } else {
                 sendJson(ex, 400, errorJson("不支持的操作类型"));
                 return;
@@ -730,7 +792,11 @@ public final class EmbeddedWebServer {
         JSONArray itemsArr = body.optJSONArray("items");
         if (itemsArr != null && itemsArr.length() > 0) {
             for (int i = 0; i < itemsArr.length(); i++) {
-                JSONObject it = itemsArr.getJSONObject(i);
+                JSONObject it = itemsArr.optJSONObject(i);
+                if (it == null) {
+                    sendJson(ex, 400, errorJson("items 数组元素格式错误"));
+                    return;
+                }
                 String iid = it.optString("itemId", "").trim();
                 int amt = it.optInt("amount", 1);
                 if (!bridge.isValidMaterial(iid)) {
@@ -823,11 +889,19 @@ public final class EmbeddedWebServer {
 
     private void recordFailure(String key) {
         PluginSettings s = service.getSettings();
+        long now = System.currentTimeMillis();
+        if (loginFailures.size() >= MAX_FAILURE_ENTRIES && !loginFailures.containsKey(key)) {
+            pruneFailureMap(now, s.webLockoutMs);
+            if (loginFailures.size() >= MAX_FAILURE_ENTRIES) {
+                return;
+            }
+        }
         FailureWindow w = loginFailures.computeIfAbsent(key, k -> new FailureWindow());
         synchronized (w) {
+            w.lastTouchedAt = now;
             w.count++;
             if (w.count >= s.webMaxFailedAttempts) {
-                w.lockedUntil = System.currentTimeMillis() + s.webLockoutMs;
+                w.lockedUntil = now + s.webLockoutMs;
                 w.count = 0;
             }
         }
@@ -837,12 +911,148 @@ public final class EmbeddedWebServer {
         loginFailures.remove(key);
     }
 
+    private void pruneStateMapsIfNeeded() {
+        long now = System.currentTimeMillis();
+        if (now - lastPruneAt < PRUNE_INTERVAL_MS) {
+            return;
+        }
+        lastPruneAt = now;
+        pruneSessionMap(playerSessions, now);
+        pruneSessionMap(adminSessions, now);
+        pruneFailureMap(now, service.getSettings().webLockoutMs);
+    }
+
+    private static void putSessionBounded(Map<String, SessionInfo> store, String token, SessionInfo info) {
+        long now = System.currentTimeMillis();
+        if (store.size() >= MAX_SESSION_ENTRIES) {
+            pruneSessionMap(store, now);
+            if (store.size() >= MAX_SESSION_ENTRIES) {
+                String oldestKey = null;
+                long minExp = Long.MAX_VALUE;
+                for (Map.Entry<String, SessionInfo> entry : store.entrySet()) {
+                    if (entry.getValue().expiresAt < minExp) {
+                        minExp = entry.getValue().expiresAt;
+                        oldestKey = entry.getKey();
+                    }
+                }
+                if (oldestKey != null) {
+                    store.remove(oldestKey);
+                }
+            }
+        }
+        store.put(token, info);
+    }
+
+    private static void pruneSessionMap(Map<String, SessionInfo> store, long now) {
+        for (Map.Entry<String, SessionInfo> entry : store.entrySet()) {
+            if (entry.getValue().expiresAt <= now) {
+                store.remove(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    private void pruneFailureMap(long now, long lockoutMs) {
+        long staleThreshold = Math.max(lockoutMs * 2L, 600_000L);
+        for (Map.Entry<String, FailureWindow> entry : loginFailures.entrySet()) {
+            FailureWindow w = entry.getValue();
+            boolean removable;
+            synchronized (w) {
+                removable = w.lockedUntil <= now && (now - w.lastTouchedAt) > staleThreshold;
+            }
+            if (removable) {
+                loginFailures.remove(entry.getKey(), w);
+            }
+        }
+    }
+
+    private boolean isTrustedProxyRequest(HttpExchange ex) {
+        if (!service.getSettings().webTrustProxyHeaders) {
+            return false;
+        }
+        InetSocketAddress remote = ex.getRemoteAddress();
+        return remote != null && remote.getAddress() != null && remote.getAddress().isLoopbackAddress();
+    }
+
+    private static boolean hasProxyHeaders(HttpExchange ex) {
+        Headers h = ex.getRequestHeaders();
+        return nonEmpty(h.getFirst("X-Forwarded-For"))
+                || nonEmpty(h.getFirst("X-Real-IP"))
+                || nonEmpty(h.getFirst("Forwarded"));
+    }
+
+    private static boolean nonEmpty(String s) {
+        return s != null && !s.trim().isEmpty();
+    }
+
+    private boolean isSameOriginAllowed(HttpExchange ex) {
+        Headers h = ex.getRequestHeaders();
+        String fetchSite = h.getFirst("Sec-Fetch-Site");
+        if (nonEmpty(fetchSite)) {
+            String v = fetchSite.trim().toLowerCase(Locale.ROOT);
+            if ("cross-site".equals(v)) {
+                return false;
+            }
+        }
+        String origin = h.getFirst("Origin");
+        if (!nonEmpty(origin)) {
+            return true;
+        }
+        String hostHeader = h.getFirst("Host");
+        if (isTrustedProxyRequest(ex) && nonEmpty(h.getFirst("X-Forwarded-Host"))) {
+            hostHeader = h.getFirst("X-Forwarded-Host").split(",")[0].trim();
+        }
+        if (!nonEmpty(hostHeader)) {
+            return false;
+        }
+        try {
+            URI originUri = URI.create(origin.trim());
+            String originHost = originUri.getHost();
+            if (originHost == null) {
+                return false;
+            }
+            int originPort = originUri.getPort();
+            String originAuthority = originPort > 0
+                    ? (originHost + ":" + originPort)
+                    : originHost;
+            String normalizedHost = hostHeader.trim();
+            if (originAuthority.equalsIgnoreCase(normalizedHost)) {
+                return true;
+            }
+            // 兼容反代隐藏默认端口（如 Origin 带 443/80 或 Host 不带端口）
+            String hostWithoutPort = stripDefaultPort(normalizedHost);
+            return originHost.equalsIgnoreCase(hostWithoutPort)
+                    && (originPort == -1 || originPort == 80 || originPort == 443);
+        } catch (IllegalArgumentException ex2) {
+            return false;
+        }
+    }
+
+    private static String stripDefaultPort(String hostHeader) {
+        int colon = hostHeader.lastIndexOf(':');
+        if (colon > 0 && hostHeader.indexOf(']') < colon) {
+            String portPart = hostHeader.substring(colon + 1);
+            if ("80".equals(portPart) || "443".equals(portPart)) {
+                return hostHeader.substring(0, colon);
+            }
+        }
+        return hostHeader;
+    }
+
     private String clientIp(HttpExchange ex) {
-        if (service.getSettings().webTrustProxyHeaders) {
+        if (isTrustedProxyRequest(ex)) {
+            String realIp = ex.getRequestHeaders().getFirst("X-Real-IP");
+            if (nonEmpty(realIp)) {
+                return realIp.trim();
+            }
             String fwd = ex.getRequestHeaders().getFirst("X-Forwarded-For");
-            if (fwd != null && !fwd.trim().isEmpty()) {
-                int comma = fwd.indexOf(',');
-                return (comma > 0 ? fwd.substring(0, comma) : fwd).trim();
+            if (nonEmpty(fwd)) {
+                String[] parts = fwd.split(",");
+                for (int i = parts.length - 1; i >= 0; i--) {
+                    String candidate = parts[i].trim();
+                    if (!candidate.isEmpty()) {
+                        return candidate;
+                    }
+                }
             }
         }
         InetSocketAddress remote = ex.getRemoteAddress();
@@ -866,12 +1076,17 @@ public final class EmbeddedWebServer {
         return null;
     }
 
-    private static void setSessionCookie(HttpExchange ex, String name, String value, int maxAgeSeconds) {
-        String cookie = name + "=" + value + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + Math.max(0, maxAgeSeconds);
+    private void setSessionCookie(HttpExchange ex, String name, String value, int maxAgeSeconds) {
+        boolean isHttps = isTrustedProxyRequest(ex)
+                && "https".equalsIgnoreCase(ex.getRequestHeaders().getFirst("X-Forwarded-Proto"));
+        String cookie = name + "=" + value + "; Path=/; HttpOnly; SameSite=Lax"
+                + (isHttps ? "; Secure" : "")
+                + "; Max-Age=" + Math.max(0, maxAgeSeconds);
         ex.getResponseHeaders().add("Set-Cookie", cookie);
     }
 
     private static JSONObject readJsonBody(HttpExchange ex) throws IOException {
+        String contentType = ex.getRequestHeaders().getFirst("Content-Type");
         try (InputStream in = ex.getRequestBody();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[4096];
@@ -887,6 +1102,9 @@ public final class EmbeddedWebServer {
             String text = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
             if (text.isEmpty()) {
                 return new JSONObject();
+            }
+            if (nonEmpty(contentType) && !contentType.toLowerCase(Locale.ROOT).startsWith("application/json")) {
+                return null;
             }
             return new JSONObject(text);
         } catch (JSONException ex2) {
@@ -948,6 +1166,8 @@ public final class EmbeddedWebServer {
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("X-Frame-Options", "DENY");
         headers.set("Referrer-Policy", "same-origin");
+        headers.set("Content-Security-Policy",
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'");
     }
 
     private static JSONObject errorJson(String message) {

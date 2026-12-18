@@ -112,6 +112,25 @@ public final class PlayerEventListener implements Listener {
         });
     }
 
+    public void seedOnlinePlayers(Iterable<? extends Player> players) {
+        long now = System.currentTimeMillis();
+        for (Player player : players) {
+            if (player != null && player.isOnline()) {
+                activeSessions.putIfAbsent(player.getUniqueId(), new SessionEntry(player.getName(), now));
+            }
+        }
+    }
+
+    public List<String> getOnlinePlayerNamesSnapshot() {
+        List<String> names = new ArrayList<>();
+        for (SessionEntry entry : activeSessions.values()) {
+            if (entry != null && entry.playerName != null) {
+                names.add(entry.playerName);
+            }
+        }
+        return names;
+    }
+
     /**
      * 定时异步将所有在线玩家的累计在线时长刷盘。
      */

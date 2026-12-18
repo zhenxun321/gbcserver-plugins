@@ -13,6 +13,7 @@ public final class DatabaseManager {
     private final String jdbcUrl;
     private final Object dbLock = new Object();
     private Connection connection;
+    private volatile boolean closed = false;
 
     public DatabaseManager(File dbFile) throws SQLException {
         File parent = dbFile.getParentFile();
@@ -173,17 +174,25 @@ public final class DatabaseManager {
     }
 
     private void ensureOpen() throws SQLException {
+        if (closed) {
+            throw new SQLException("数据库已关闭");
+        }
         if (connection == null || connection.isClosed()) {
             connection = DriverManager.getConnection(jdbcUrl);
             try (Statement st = connection.createStatement()) {
                 st.execute("PRAGMA foreign_keys = ON;");
                 st.execute("PRAGMA busy_timeout = 5000;");
+                if (!jdbcUrl.contains(":memory:")) {
+                    st.execute("PRAGMA journal_mode = WAL;");
+                    st.execute("PRAGMA synchronous = NORMAL;");
+                }
             }
         }
     }
 
     public void close() {
         synchronized (dbLock) {
+            closed = true;
             if (connection != null) {
                 try {
                     connection.close();
