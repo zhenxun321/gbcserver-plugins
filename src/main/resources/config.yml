@@ -1,0 +1,73 @@
+# GBCServerPlugin —— Gbcserver-Go 轻量便携版（适合小型服务器）
+# 默认仅启用白名单与内嵌 Web 入口；签到、积分商城、兑换码、排行榜等扩展模块默认关闭，
+# 你可在本文件修改后执行 /gbc admin reload，或直接在 Web 管理端（/admin -> 功能与配置）一键开关。
+
+# 服务器展示名称（显示在游戏内提示与 Web 页面标题）
+server-name: "GBC Minecraft Server"
+
+# 数据库配置（默认位于 plugins/GBCServerPlugin/gbcserver.db）
+database:
+  filename: "gbcserver.db"
+
+# 白名单准入模式（默认仅启用此核心功能）：
+#   web_auth - 网页登录授权模式（默认，同 gbcserver-go：玩家在 Web 登录后有效期内可进服）
+#   static   - 静态白名单（仅 status=active 的已注册/管理员添加玩家可进服）
+#   off      - 关闭插件白名单（允许任意玩家进服）
+whitelist:
+  mode: "web_auth"
+  # web_auth 模式下，每次在 Web 登录后授予的进服有效时长（分钟）
+  web-auth-window-minutes: 30
+  # 关闭白名单时，玩家首次进服是否自动在数据库中建档
+  auto-create-user-on-join: false
+
+# 每日签到与积分配置（默认关闭，可在此或 Web 管理端开启）
+signin:
+  enabled: false
+  # 签到日界线时区偏移（小时），东八区为 8
+  timezone-offset-hours: 8
+  # 每日基础签到积分
+  base-points: 10
+  # 连续签到每日额外奖励（0 表示不叠加）
+  streak-bonus-per-day: 2
+  # 连续签到额外奖励上限
+  max-streak-bonus: 20
+
+# 积分商城配置（默认关闭，可在此或 Web 管理端开启）
+shop:
+  enabled: false
+  # 单次发货允许的最大物品总数（防止异常配置刷爆背包）
+  max-item-amount: 2304
+
+# 兑换码配置（默认关闭，可在此或 Web 管理端开启）
+coupon:
+  enabled: false
+
+# 排行榜配置（默认关闭，可在此或 Web 管理端开启）
+leaderboard:
+  enabled: false
+
+# 在线时长统计
+playtime:
+  # 定时将在线玩家时长刷盘的间隔（秒）
+  flush-interval-seconds: 60
+
+# 内嵌轻量 Web 门户（基于 JDK 内置 HttpServer，无需额外进程）
+web:
+  enabled: true
+  # 绑定地址：本地反代建议 127.0.0.1；直连公网/内网可改为 0.0.0.0
+  bind-host: "127.0.0.1"
+  port: 8080
+  # 管理员面板路径（默认 /admin）
+  admin-path: "/admin"
+  # 是否允许玩家在 Web 页面自助注册账号
+  allow-registration: true
+  # 玩家会话有效期（小时）
+  player-session-hours: 168
+  # 管理员会话有效期（小时）
+  admin-session-hours: 12
+  # 反向代理场景是否信任 X-Forwarded-For（仅当 bind-host 为本机且前置 Nginx/Caddy 时开启）
+  trust-proxy-headers: false
+  # Web 登录防爆破配置
+  security:
+    max-failed-attempts: 8
+    lockout-minutes: 10

@@ -1,0 +1,186 @@
+package com.gbc.server;
+
+import com.gbc.server.command.CouponCommand;
+import com.gbc.server.command.GbcCommand;
+import com.gbc.server.config.PluginSettings;
+import com.gbc.server.gui.ShopGuiManager;
+import com.gbc.server.listener.PlayerEventListener;
+import com.gbc.server.model.Models;
+import com.gbc.server.scheduler.SchedulerCompat;
+import com.gbc.server.service.GbcService;
+import com.gbc.server.service.ItemDeliveryService;
+import com.gbc.server.storage.DatabaseManager;
+import com.gbc.server.web.EmbeddedWebServer;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level;
+
+/**
+ * GBCServerPlugin 主入口：Gbcserver-Go 轻量便携版（适合小型服务器）。
+ * 默认仅启用白名单与内嵌 Web，其他扩展模块可在 config.yml 或 Web 管理端自行开启。
+ */
+public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServer.ServerBridge {
+    private SchedulerCompat scheduler;
+    private DatabaseManager databaseManager;
+    private GbcService gbcService;
+    private ItemDeliveryService deliveryService;
+    private PlayerEventListener playerListener;
+    private ShopGuiManager shopGuiManager;
+    private EmbeddedWebServer webServer;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        reloadConfig();
+
+        this.scheduler = new SchedulerCompat(this);
+        PluginSettings settings = PluginSettings.fromConfig(getConfig());
+
+        try {
+            File dbFile = new File(getDataFolder(), settings.databaseFilename);
+            this.databaseManager = new DatabaseManager(dbFile);
+        } catch (SQLException ex) {
+            getLogger().log(Level.SEVERE, "初始化 SQLite 数据库失败，插件将停用。", ex);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
+        this.gbcService = new GbcService(databaseManager, settings);
+        this.deliveryService = new ItemDeliveryService(gbcService, scheduler, getLogger());
+        this.playerListener = new PlayerEventListener(gbcService, deliveryService, scheduler, getLogger());
+        this.shopGuiManager = new ShopGuiManager(gbcService, deliveryService, scheduler, getLogger());
+        this.webServer = new EmbeddedWebServer(gbcService, this, getLogger());
+
+        getServer().getPluginManager().registerEvents(playerListener, this);
+        getServer().getPluginManager().registerEvents(shopGuiManager, this);
+
+        PluginCommand gbcCmd = getCommand("gbc");
+        if (gbcCmd != null) {
+            GbcCommand executor = new GbcCommand(this, gbcService, shopGuiManager, scheduler);
+            gbcCmd.setExecutor(executor);
+            gbcCmd.setTabCompleter(executor);
+        }
+        PluginCommand couponCmd = getCommand("coupon");
+        if (couponCmd != null) {
+            couponCmd.setExecutor(new CouponCommand(gbcService, deliveryService, scheduler, getLogger()));
+        }
+
+        long flushTicks = settings.playtimeFlushIntervalSeconds * 20L;
+        scheduler.runSyncTimer(new Runnable() {
+            @Override
+            public void run() {
+                playerListener.flushAllOnlineAsync();
+            }
+        }, flushTicks, flushTicks);
+
+        startOrRestartWeb();
+
+        getLogger().info("GBCServerPlugin v" + getDescription().getVersion() + "（轻量便携版）已启用"
+                + " [Folia=" + scheduler.isFoliaServer()
+                + ", whitelist=" + settings.whitelistMode
+                + ", signin=" + settings.signInEnabled
+                + ", shop=" + settings.shopEnabled
+                + ", coupon=" + settings.couponEnabled
+                + ", leaderboard=" + settings.leaderboardEnabled
+                + ", web=" + settings.webEnabled + "]。");
+    }
+
+    @Override
+    public void onDisable() {
+        if (webServer != null) {
+            webServer.stop();
+        }
+        if (playerListener != null) {
+            playerListener.flushAllOnDisable();
+        }
+        if (databaseManager != null) {
+            databaseManager.close();
+        }
+        getLogger().info("GBCServerPlugin 已停用。");
+    }
+
+    public void reloadPluginConfig() {
+        reloadConfig();
+        PluginSettings next = PluginSettings.fromConfig(getConfig());
+        gbcService.updateSettings(next);
+        startOrRestartWeb();
+    }
+
+    private void startOrRestartWeb() {
+        if (webServer == null) {
+            return;
+        }
+        PluginSettings s = gbcService.getSettings();
+        if (!s.webEnabled) {
+            webServer.stop();
+            return;
+        }
+        try {
+            webServer.start();
+        } catch (IOException ex) {
+            getLogger().log(Level.SEVERE, "启动内嵌 Web 服务失败（请检查端口 " + s.webPort + " 是否被占用）", ex);
+        }
+    }
+
+    // ==================== ServerBridge 实现（供内嵌 Web 实时调用） ====================
+
+    @Override
+    public Models.ServerSnapshot captureServerSnapshot() {
+        PluginSettings s = gbcService.getSettings();
+        List<String> names = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            names.add(p.getName());
+        }
+        return new Models.ServerSnapshot(
+                s.serverName,
+                Bukkit.getVersion(),
+                Bukkit.getMotd(),
+                names.size(),
+                Bukkit.getMaxPlayers(),
+                names,
+                s.whitelistMode.name().toLowerCase(),
+                s.shopEnabled,
+                s.signInEnabled,
+                s.couponEnabled,
+                s.leaderboardEnabled,
+                s.webAllowRegistration
+        );
+    }
+
+    @Override
+    public List<String> listServerMaterials() {
+        return ItemDeliveryService.listServerItemIds();
+    }
+
+    @Override
+    public boolean isValidMaterial(String itemId) {
+        return ItemDeliveryService.resolveMaterial(itemId) != null;
+    }
+
+    @Override
+    public void triggerDeliveryIfOnline(final String playerName) {
+        scheduler.runSync(new Runnable() {
+            @Override
+            public void run() {
+                deliveryService.flushPendingForPlayerName(playerName);
+            }
+        });
+    }
+
+    @Override
+    public synchronized PluginSettings updateConfigFromWeb(JSONObject patch) {
+        PluginSettings next = PluginSettings.applyWebPatch(getConfig(), patch);
+        saveConfig();
+        gbcService.updateSettings(next);
+        return next;
+    }
+}

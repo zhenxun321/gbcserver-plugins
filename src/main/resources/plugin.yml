@@ -1,0 +1,26 @@
+name: GBCServerPlugin
+version: 0.1.0
+main: com.gbc.server.GBCServerPlugin
+api-version: '1.13'
+folia-supported: true
+author: GBC_Team
+description: All-in-one pure Minecraft plugin for GBC sign-in, points shop, coupons, whitelist, playtime leaderboard, and embedded Web portal.
+commands:
+  gbc:
+    description: GBC 综合管理与玩家功能主指令
+    usage: /gbc <sign|shop|profile|top|passwd|admin|help>
+    aliases: [gbcserver]
+  coupon:
+    description: 兑换物品兑换码
+    usage: /coupon <兑换码>
+    permission: gbc.coupon
+permissions:
+  gbc.use:
+    description: 允许玩家使用签到、商城、排行榜、资料与修改网页密码
+    default: true
+  gbc.coupon:
+    description: 允许玩家使用兑换码
+    default: true
+  gbc.admin:
+    description: 允许使用 GBC 管理员指令
+    default: op

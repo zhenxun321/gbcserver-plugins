@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GBC 玩家门户</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span id="site-title">GBC Minecraft Server</span>
+      <span class="badge ok" id="online-badge">加载中...</span>
+    </div>
+    <div class="row">
+      <span class="muted" id="nav-user"></span>
+      <button class="btn secondary sm hidden" id="logout-btn" onclick="logout()">退出登录</button>
+      <a class="muted" href="/admin">管理端</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card" id="status-card">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h2 style="margin-bottom:4px;">服务器实时状态</h2>
+          <div class="muted" id="server-motd">读取服务端信息...</div>
+        </div>
+        <div class="muted" id="server-version"></div>
+      </div>
+      <div id="online-players" class="muted" style="margin-top:8px;"></div>
+    </section>
+
+    <section class="card" id="auth-card">
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-login" onclick="switchAuth('login')">玩家登录</button>
+        <button class="tab-btn" id="tab-register" onclick="switchAuth('register')">注册账号</button>
+      </div>
+      <div id="login-box">
+        <div class="row">
+          <div class="field"><label>游戏用户名</label><input id="login-user" autocomplete="username"></div>
+          <div class="field"><label>密码</label><input id="login-pass" type="password" autocomplete="current-password"></div>
+        </div>
+        <button class="btn" onclick="doLogin()">登录并获取进服白名单授权</button>
+        <p class="muted" style="margin-top:8px;">提示：游戏内也可运行 <code>/gbc passwd &lt;密码&gt;</code> 设置或重置网页密码。</p>
+      </div>
+      <div id="register-box" class="hidden">
+        <div class="row">
+          <div class="field"><label>游戏用户名 (3-16位字母数字下划线)</label><input id="reg-user"></div>
+          <div class="field"><label>密码 (6-72位)</label><input id="reg-pass" type="password"></div>
+        </div>
+        <button class="btn" onclick="doRegister()">注册</button>
+      </div>
+    </section>
+
+    <section id="portal-section" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <div class="muted">白名单与账号状态</div>
+          <div class="stat-value" id="stat-status">已激活</div>
+          <div class="muted" id="stat-auth"></div>
+        </div>
+        <div class="card hidden" id="card-points">
+          <div class="muted">当前积分</div>
+          <div class="stat-value" id="stat-points">0</div>
+          <div class="muted" id="stat-last-sign"></div>
+        </div>
+        <div class="card hidden" id="card-sign">
+          <div class="muted">累计签到 / 连续签到</div>
+          <div class="stat-value" id="stat-days">0 / 0 天</div>
+          <div style="margin-top:10px;"><button class="btn sm" onclick="doSign()">每日签到</button></div>
+        </div>
+        <div class="card">
+          <div class="muted">累计在线时长</div>
+          <div class="stat-value" id="stat-time">0 小时</div>
+          <div class="muted" id="stat-wl-mode"></div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn hidden" id="nav-tab-shop" onclick="switchPanel('shop', this)">积分商城</button>
+        <button class="tab-btn hidden" id="nav-tab-coupon" onclick="switchPanel('coupon', this)">兑换码</button>
+        <button class="tab-btn hidden" id="nav-tab-leaderboard" onclick="switchPanel('leaderboard', this)">排行榜</button>
+        <button class="tab-btn active" id="nav-tab-security" onclick="switchPanel('security', this)">修改密码</button>
+      </div>
+
+      <div class="card hidden" id="panel-shop">
+        <h3>积分商城（购买后在线立即发货，离线则下次进服自动领取）</h3>
+        <div class="grid" id="shop-list"></div>
+      </div>
+
+      <div class="card hidden" id="panel-coupon">
+        <h3>使用兑换码</h3>
+        <div class="row">
+          <div class="field"><input id="coupon-code" placeholder="输入兑换码"></div>
+          <button class="btn" onclick="redeemCoupon()">立即兑换</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="panel-leaderboard">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <h3 style="margin:0;">玩家排行榜</h3>
+          <div class="row">
+            <button class="btn secondary sm" onclick="loadLeaderboard('points')">按积分</button>
+            <button class="btn secondary sm" onclick="loadLeaderboard('time')">按在线时长</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>排名</th><th>玩家</th><th>积分</th><th>签到天数</th><th>在线时长</th></tr></thead>
+            <tbody id="lb-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="panel-security">
+        <h3>修改网页登录密码</h3>
+        <div class="row">
+          <div class="field"><label>原密码</label><input id="old-pass" type="password"></div>
+          <div class="field"><label>新密码 (6-72位)</label><input id="new-pass" type="password"></div>
+        </div>
+        <button class="btn" onclick="changePassword()">保存新密码</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let siteFeatures = {
+      whitelistMode: 'web_auth',
+      signInEnabled: false,
+      shopEnabled: false,
+      couponEnabled: false,
+      leaderboardEnabled: false,
+      allowRegistration: true
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.style.display = 'none', 3200);
+    }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function fmtTime(ms) {
+      const s = Math.floor((ms || 0) / 1000);
+      return Math.floor(s / 3600) + ' 小时 ' + Math.floor((s % 3600) / 60) + ' 分钟';
+    }
+    async function api(url, opts) {
+      const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
+      return res.json();
+    }
+    function switchAuth(tab) {
+      document.getElementById('login-box').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('register-box').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+      document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+    }
+    function switchPanel(name, btn) {
+      ['shop','coupon','leaderboard','security'].forEach(p => {
+        document.getElementById('panel-' + p).classList.toggle('hidden', p !== name);
+      });
+      document.querySelectorAll('#portal-section .tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (name === 'shop' && siteFeatures.shopEnabled) loadShop();
+      if (name === 'leaderboard' && siteFeatures.leaderboardEnabled) loadLeaderboard('points');
+    }
+    function applyFeatureVisibility() {
+      const showPoints = siteFeatures.signInEnabled || siteFeatures.shopEnabled;
+      document.getElementById('card-points').classList.toggle('hidden', !showPoints);
+      document.getElementById('card-sign').classList.toggle('hidden', !siteFeatures.signInEnabled);
+      document.getElementById('nav-tab-shop').classList.toggle('hidden', !siteFeatures.shopEnabled);
+      document.getElementById('nav-tab-coupon').classList.toggle('hidden', !siteFeatures.couponEnabled);
+      document.getElementById('nav-tab-leaderboard').classList.toggle('hidden', !siteFeatures.leaderboardEnabled);
+
+      const modeMap = { web_auth: '网页授权白名单', static: '静态白名单', off: '白名单已关闭' };
+      document.getElementById('stat-wl-mode').textContent = '模式: ' + (modeMap[siteFeatures.whitelistMode] || siteFeatures.whitelistMode);
+
+      if (siteFeatures.shopEnabled) {
+        switchPanel('shop', document.getElementById('nav-tab-shop'));
+      } else if (siteFeatures.couponEnabled) {
+        switchPanel('coupon', document.getElementById('nav-tab-coupon'));
+      } else if (siteFeatures.leaderboardEnabled) {
+        switchPanel('leaderboard', document.getElementById('nav-tab-leaderboard'));
+      } else {
+        switchPanel('security', document.getElementById('nav-tab-security'));
+      }
+    }
+    async function loadStatus() {
+      const data = await api('/api/status');
+      if (!data.success) return;
+      siteFeatures = {
+        whitelistMode: data.whitelistMode || 'web_auth',
+        signInEnabled: !!data.signInEnabled,
+        shopEnabled: !!data.shopEnabled,
+        couponEnabled: !!data.couponEnabled,
+        leaderboardEnabled: !!data.leaderboardEnabled,
+        allowRegistration: data.allowRegistration !== false
+      };
+      document.getElementById('site-title').textContent = data.serverName;
+      document.title = data.serverName + ' - 玩家门户';
+      document.getElementById('online-badge').textContent = '在线 ' + data.onlinePlayers + ' / ' + data.maxPlayers;
+      document.getElementById('server-motd').textContent = data.motd || 'Minecraft Server Online';
+      document.getElementById('server-version').textContent = data.version || '';
+      document.getElementById('online-players').textContent = data.players && data.players.length
+        ? '当前在线玩家: ' + data.players.join(', ')
+        : '当前暂无玩家在线';
+      document.getElementById('tab-register').classList.toggle('hidden', !siteFeatures.allowRegistration);
+      applyFeatureVisibility();
+    }
+    async function loadMe() {
+      const data = await api('/api/player/me');
+      if (!data.success) {
+        document.getElementById('auth-card').classList.remove('hidden');
+        document.getElementById('portal-section').classList.add('hidden');
+        document.getElementById('logout-btn').classList.add('hidden');
+        document.getElementById('nav-user').textContent = '';
+        return;
+      }
+      const u = data.user;
+      document.getElementById('auth-card').classList.add('hidden');
+      document.getElementById('portal-section').classList.remove('hidden');
+      document.getElementById('logout-btn').classList.remove('hidden');
+      document.getElementById('nav-user').textContent = u.name;
+      document.getElementById('stat-status').textContent = u.status === 'active' ? '可进服' : u.status;
+      document.getElementById('stat-points').textContent = u.points;
+      document.getElementById('stat-days').textContent = u.totalDays + ' / ' + u.consecutiveDays + ' 天';
+      document.getElementById('stat-time').textContent = fmtTime(u.onlineTimeMs);
+      document.getElementById('stat-last-sign').textContent = u.lastSign ? ('上次签到: ' + u.lastSign) : '尚未签到';
+      document.getElementById('stat-auth').textContent = u.authorizedUntil > Date.now()
+        ? '白名单授权有效至 ' + new Date(u.authorizedUntil).toLocaleTimeString()
+        : '重新登录可刷新白名单进服授权';
+      applyFeatureVisibility();
+    }
+    async function doLogin() {
+      const username = document.getElementById('login-user').value.trim();
+      const password = document.getElementById('login-pass').value;
+      const data = await api('/api/auth/login', { method:'POST', body: JSON.stringify({username, password}) });
+      toast(data.message || (data.success ? '登录成功' : '登录失败'));
+      if (data.success) loadMe();
+    }
+    async function doRegister() {
+      const username = document.getElementById('reg-user').value.trim();
+      const password = document.getElementById('reg-pass').value;
+      const data = await api('/api/auth/register', { method:'POST', body: JSON.stringify({username, password}) });
+      toast(data.message || '操作完成');
+      if (data.success) switchAuth('login');
+    }
+    async function logout() {
+      await api('/api/auth/logout', { method:'POST' });
+      loadMe();
+    }
+    async function doSign() {
+      const data = await api('/api/player/sign', { method:'POST' });
+      toast(data.message || '操作完成');
+      if (data.success) loadMe();
+    }
+    async function loadShop() {
+      const data = await api('/api/shop/items');
+      const box = document.getElementById('shop-list');
+      if (!data.success || !data.items.length) {
+        box.innerHTML = '<div class="muted">暂无上架商品</div>';
+        return;
+      }
+      box.innerHTML = data.items.map(it => `
+        <div class="card" style="margin:0;">
+          <div style="font-weight:700;">${esc(it.name)} <span class="badge">x${it.amount}</span></div>
+          <div class="muted" style="margin:4px 0;">${esc(it.itemId)}</div>
+          <div class="muted">${esc(it.description || '')}</div>
+          <div class="row" style="justify-content:space-between;margin-top:12px;">
+            <strong>${it.points} 积分 · ${it.stock == null ? '无限库存' : ('库存 ' + it.stock)}</strong>
+            <button class="btn sm" onclick="buyItem('${esc(it.id)}')">购买</button>
+          </div>
+        </div>`).join('');
+    }
+    async function buyItem(itemId) {
+      const data = await api('/api/shop/purchase', { method:'POST', body: JSON.stringify({itemId}) });
+      toast(data.message || '操作完成');
+      if (data.success) { loadMe(); loadShop(); }
+    }
+    async function redeemCoupon() {
+      const code = document.getElementById('coupon-code').value.trim();
+      const data = await api('/api/coupon/redeem', { method:'POST', body: JSON.stringify({code}) });
+      toast(data.message || '操作完成');
+      if (data.success) document.getElementById('coupon-code').value = '';
+    }
+    async function loadLeaderboard(sort) {
+      const data = await api('/api/leaderboard?sort=' + encodeURIComponent(sort));
+      const tbody = document.getElementById('lb-body');
+      tbody.innerHTML = (data.entries || []).map(e => `
+        <tr>
+          <td>#${e.rank}</td>
+          <td>${esc(e.name)}</td>
+          <td>${e.points}</td>
+          <td>${e.totalDays}</td>
+          <td>${fmtTime(e.onlineTimeMs)}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+    }
+    async function changePassword() {
+      const oldPassword = document.getElementById('old-pass').value;
+      const newPassword = document.getElementById('new-pass').value;
+      const data = await api('/api/auth/password', { method:'POST', body: JSON.stringify({oldPassword, newPassword}) });
+      toast(data.message || '操作完成');
+      if (data.success) {
+        document.getElementById('old-pass').value = '';
+        document.getElementById('new-pass').value = '';
+      }
+    }
+    loadStatus().then(loadMe);
+  </script>
+</body>
+</html>

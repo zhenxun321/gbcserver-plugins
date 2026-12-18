@@ -1,0 +1,8 @@
+target/
+.idea/
+*.iml
+.vscode/
+*.log
+*.db
+*.db-wal
+*.db-shm

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GBC 管理员控制台</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span id="admin-title">GBC 管理员控制台</span>
+      <span class="badge">轻量便携版</span>
+    </div>
+    <div class="row">
+      <span class="muted" id="admin-name"></span>
+      <button class="btn secondary sm hidden" id="admin-logout" onclick="adminLogout()">退出</button>
+      <a class="muted" href="/">返回玩家门户</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card hidden" id="setup-card">
+      <h2>首次初始化管理员</h2>
+      <p class="muted">仅允许本机连接初始化；远程部署请在 MC 控制台执行 <code>/gbc admin webpass &lt;用户名&gt; &lt;密码&gt;</code>。</p>
+      <div class="row">
+        <div class="field"><label>管理员用户名 (3-32位)</label><input id="setup-user"></div>
+        <div class="field"><label>密码 (至少8位)</label><input id="setup-pass" type="password"></div>
+      </div>
+      <button class="btn" onclick="doSetup()">完成初始化</button>
+    </section>
+
+    <section class="card hidden" id="login-card">
+      <h2>管理员登录</h2>
+      <div class="row">
+        <div class="field"><label>用户名</label><input id="adm-user"></div>
+        <div class="field"><label>密码</label><input id="adm-pass" type="password"></div>
+      </div>
+      <button class="btn" onclick="doAdminLogin()">登录</button>
+    </section>
+
+    <section id="console-section" class="hidden">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('users', this)">玩家与白名单</button>
+        <button class="tab-btn" onclick="switchTab('config', this)">功能与配置</button>
+        <button class="tab-btn" onclick="switchTab('shop', this)">积分商城管理</button>
+        <button class="tab-btn" onclick="switchTab('coupons', this)">兑换码管理</button>
+      </div>
+
+      <div class="card" id="tab-users">
+        <h3>添加玩家 / 管理白名单与积分</h3>
+        <div class="row" style="margin-bottom:14px;">
+          <div class="field"><input id="new-user-name" placeholder="玩家游戏名"></div>
+          <div class="field"><input id="new-user-pass" type="password" placeholder="可选初始密码"></div>
+          <button class="btn" onclick="createUser()">添加至白名单</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>玩家</th><th>状态</th><th>积分</th><th>签到</th><th>在线时长</th><th>操作</th></tr></thead>
+            <tbody id="users-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card hidden" id="tab-config">
+        <h3>功能模块开关与运行配置（保存后立即写回 config.yml 并生效）</h3>
+        <p class="muted" style="margin-top:-6px;margin-bottom:14px;">轻量便携版默认仅启用白名单；可在此按需开启签到、商城、兑换码与排行榜。</p>
+
+        <div class="row">
+          <div class="field"><label>服务器展示名称</label><input id="cfg-server-name"></div>
+          <div class="field">
+            <label>白名单准入模式</label>
+            <select id="cfg-wl-mode">
+              <option value="web_auth">web_auth（网页登录授权，默认）</option>
+              <option value="static">static（静态白名单）</option>
+              <option value="off">off（关闭白名单）</option>
+            </select>
+          </div>
+          <div class="field"><label>网页授权有效期（分钟）</label><input id="cfg-auth-mins" type="number" min="1" max="1440"></div>
+        </div>
+
+        <div class="grid" style="margin: 12px 0;">
+          <label class="card" style="margin:0;cursor:pointer;">
+            <input type="checkbox" id="cfg-signin" style="width:auto;margin-right:8px;"><strong>启用每日签到与积分</strong>
+            <div class="muted">玩家可通过 /gbc sign 或网页签到获取积分</div>
+          </label>
+          <label class="card" style="margin:0;cursor:pointer;">
+            <input type="checkbox" id="cfg-shop" style="width:auto;margin-right:8px;"><strong>启用积分商城</strong>
+            <div class="muted">开放游戏内 /gbc shop 箱子 GUI 与网页商城</div>
+          </label>
+          <label class="card" style="margin:0;cursor:pointer;">
+            <input type="checkbox" id="cfg-coupon" style="width:auto;margin-right:8px;"><strong>启用兑换码</strong>
+            <div class="muted">开放 /coupon 与网页兑换码核销</div>
+          </label>
+          <label class="card" style="margin:0;cursor:pointer;">
+            <input type="checkbox" id="cfg-leaderboard" style="width:auto;margin-right:8px;"><strong>启用排行榜</strong>
+            <div class="muted">开放 /gbc top 与网页积分/在线时长排行</div>
+          </label>
+          <label class="card" style="margin:0;cursor:pointer;">
+            <input type="checkbox" id="cfg-allow-reg" style="width:auto;margin-right:8px;"><strong>允许网页自助注册</strong>
+            <div class="muted">关闭后仅管理员可添加白名单账号</div>
+          </label>
+          <label class="card" style="margin:0;cursor:pointer;">
+            <input type="checkbox" id="cfg-auto-create" style="width:auto;margin-right:8px;"><strong>进服自动建档</strong>
+            <div class="muted">白名单关闭时自动为新玩家创建记录</div>
+          </label>
+        </div>
+
+        <div class="row">
+          <div class="field"><label>每日基础签到积分</label><input id="cfg-base-pts" type="number" min="0"></div>
+          <div class="field"><label>连签每日递增奖励</label><input id="cfg-streak-pts" type="number" min="0"></div>
+          <div class="field"><label>连签奖励上限</label><input id="cfg-max-streak" type="number" min="0"></div>
+          <div class="field"><label>签到时区偏移（小时）</label><input id="cfg-tz" type="number" min="-12" max="14"></div>
+          <div class="field"><label>单次最大发货数</label><input id="cfg-max-amt" type="number" min="1"></div>
+        </div>
+        <button class="btn" onclick="saveConfig()">保存配置并立即生效</button>
+      </div>
+
+      <div class="card hidden" id="tab-shop">
+        <h3>上架新商品 <span class="badge warn" id="shop-state-badge">检查中</span></h3>
+        <div class="row">
+          <div class="field"><label>商品名称</label><input id="shop-name" placeholder="如：钻石礼包"></div>
+          <div class="field"><label>物品 ID（服务端实时校验）</label><input id="shop-item-id" list="mc-materials" placeholder="minecraft:diamond"></div>
+          <div class="field"><label>数量</label><input id="shop-amount" type="number" value="1" min="1"></div>
+          <div class="field"><label>积分价格</label><input id="shop-points" type="number" value="10" min="0"></div>
+          <div class="field"><label>库存（留空无限）</label><input id="shop-stock" type="number" min="0"></div>
+        </div>
+        <div class="row" style="margin-bottom:16px;">
+          <div class="field"><input id="shop-desc" placeholder="商品说明（可选）"></div>
+          <button class="btn" onclick="addShopItem()">上架商品</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>名称</th><th>物品 ID</th><th>数量</th><th>价格</th><th>库存</th><th>操作</th></tr></thead>
+            <tbody id="shop-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card hidden" id="tab-coupons">
+        <h3>生成兑换码 <span class="badge warn" id="coupon-state-badge">检查中</span></h3>
+        <div class="row" style="margin-bottom:16px;">
+          <div class="field"><label>物品 ID</label><input id="cp-item-id" list="mc-materials" placeholder="minecraft:golden_apple"></div>
+          <div class="field"><label>数量</label><input id="cp-amount" type="number" value="1" min="1"></div>
+          <div class="field"><label>有效天数</label><input id="cp-days" type="number" value="30" min="1"></div>
+          <div class="field"><label>指定玩家（留空不限）</label><input id="cp-player"></div>
+          <div class="field"><label>自定义码（留空随机）</label><input id="cp-code"></div>
+          <button class="btn" onclick="createCoupon()">生成兑换码</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>兑换码</th><th>奖励</th><th>指定玩家</th><th>状态</th><th>过期时间</th><th>操作</th></tr></thead>
+            <tbody id="coupons-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="mc-materials"></datalist>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.style.display = 'none', 3200);
+    }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function fmtTime(ms) {
+      const s = Math.floor((ms || 0) / 1000);
+      return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
+    }
+    async function api(url, opts) {
+      const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
+      return res.json();
+    }
+    function switchTab(name, btn) {
+      ['users','config','shop','coupons'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
+      document.querySelectorAll('#console-section .tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (name === 'users') loadUsers();
+      if (name === 'config') loadConfig();
+      if (name === 'shop') { loadConfig(); loadShop(); }
+      if (name === 'coupons') { loadConfig(); loadCoupons(); }
+    }
+    async function checkStatus() {
+      const data = await api('/api/admin/status');
+      document.getElementById('admin-title').textContent = (data.serverName || 'GBC') + ' - 管理端';
+      document.getElementById('setup-card').classList.toggle('hidden', data.configured);
+      document.getElementById('login-card').classList.toggle('hidden', !data.configured || data.authenticated);
+      document.getElementById('console-section').classList.toggle('hidden', !data.authenticated);
+      document.getElementById('admin-logout').classList.toggle('hidden', !data.authenticated);
+      document.getElementById('admin-name').textContent = data.authenticated ? ('管理员: ' + data.username) : '';
+      if (data.authenticated) {
+        loadMaterials();
+        loadConfig();
+        loadUsers();
+      }
+    }
+    async function doSetup() {
+      const username = document.getElementById('setup-user').value.trim();
+      const password = document.getElementById('setup-pass').value;
+      const data = await api('/api/admin/setup', { method:'POST', body: JSON.stringify({username, password}) });
+      toast(data.message || '操作完成');
+      if (data.success) checkStatus();
+    }
+    async function doAdminLogin() {
+      const username = document.getElementById('adm-user').value.trim();
+      const password = document.getElementById('adm-pass').value;
+      const data = await api('/api/admin/login', { method:'POST', body: JSON.stringify({username, password}) });
+      toast(data.message || (data.success ? '登录成功' : '登录失败'));
+      if (data.success) checkStatus();
+    }
+    async function adminLogout() {
+      await api('/api/admin/logout', { method:'POST' });
+      checkStatus();
+    }
+    async function loadConfig() {
+      const data = await api('/api/admin/config');
+      if (!data.success || !data.config) return;
+      const c = data.config;
+      document.getElementById('cfg-server-name').value = c.serverName || '';
+      document.getElementById('cfg-wl-mode').value = c.whitelistMode || 'web_auth';
+      document.getElementById('cfg-auth-mins').value = c.webAuthWindowMinutes || 30;
+      document.getElementById('cfg-signin').checked = !!c.signInEnabled;
+      document.getElementById('cfg-shop').checked = !!c.shopEnabled;
+      document.getElementById('cfg-coupon').checked = !!c.couponEnabled;
+      document.getElementById('cfg-leaderboard').checked = !!c.leaderboardEnabled;
+      document.getElementById('cfg-allow-reg').checked = !!c.allowRegistration;
+      document.getElementById('cfg-auto-create').checked = !!c.autoCreateUserOnJoin;
+      document.getElementById('cfg-base-pts').value = c.signBasePoints ?? 10;
+      document.getElementById('cfg-streak-pts').value = c.signStreakBonusPerDay ?? 2;
+      document.getElementById('cfg-max-streak').value = c.signMaxStreakBonus ?? 20;
+      document.getElementById('cfg-tz').value = c.signTimezoneOffsetHours ?? 8;
+      document.getElementById('cfg-max-amt').value = c.maxItemAmount ?? 2304;
+
+      const sb = document.getElementById('shop-state-badge');
+      sb.textContent = c.shopEnabled ? '已启用' : '未启用（可在「功能与配置」开启）';
+      sb.className = 'badge ' + (c.shopEnabled ? 'ok' : 'warn');
+      const cb = document.getElementById('coupon-state-badge');
+      cb.textContent = c.couponEnabled ? '已启用' : '未启用（可在「功能与配置」开启）';
+      cb.className = 'badge ' + (c.couponEnabled ? 'ok' : 'warn');
+    }
+    async function saveConfig() {
+      const payload = {
+        serverName: document.getElementById('cfg-server-name').value.trim(),
+        whitelistMode: document.getElementById('cfg-wl-mode').value,
+        webAuthWindowMinutes: parseInt(document.getElementById('cfg-auth-mins').value, 10) || 30,
+        signInEnabled: document.getElementById('cfg-signin').checked,
+        shopEnabled: document.getElementById('cfg-shop').checked,
+        couponEnabled: document.getElementById('cfg-coupon').checked,
+        leaderboardEnabled: document.getElementById('cfg-leaderboard').checked,
+        allowRegistration: document.getElementById('cfg-allow-reg').checked,
+        autoCreateUserOnJoin: document.getElementById('cfg-auto-create').checked,
+        signBasePoints: parseInt(document.getElementById('cfg-base-pts').value, 10) || 0,
+        signStreakBonusPerDay: parseInt(document.getElementById('cfg-streak-pts').value, 10) || 0,
+        signMaxStreakBonus: parseInt(document.getElementById('cfg-max-streak').value, 10) || 0,
+        signTimezoneOffsetHours: parseInt(document.getElementById('cfg-tz').value, 10) || 8,
+        maxItemAmount: parseInt(document.getElementById('cfg-max-amt').value, 10) || 2304
+      };
+      const data = await api('/api/admin/config', { method:'POST', body: JSON.stringify(payload) });
+      toast(data.message || (data.success ? '配置已保存' : '保存失败'));
+      if (data.success) loadConfig();
+    }
+    async function loadMaterials() {
+      const data = await api('/api/admin/materials');
+      if (data.success && data.items) {
+        document.getElementById('mc-materials').innerHTML = data.items.map(m => `<option value="${esc(m)}"></option>`).join('');
+      }
+    }
+    async function loadUsers() {
+      const data = await api('/api/admin/users');
+      document.getElementById('users-body').innerHTML = (data.users || []).map(u => `
+        <tr>
+          <td>${esc(u.name)}</td>
+          <td><span class="badge ${u.status === 'active' ? 'ok' : 'danger'}">${esc(u.status)}</span></td>
+          <td>${u.points}</td>
+          <td>${u.totalDays}天</td>
+          <td>${fmtTime(u.onlineTimeMs)}</td>
+          <td class="row">
+            <button class="btn secondary sm" onclick="givePoints('${esc(u.name)}')">改积分</button>
+            <button class="btn secondary sm" onclick="userAction('${esc(u.name)}','${u.status==='banned'?'unban':'ban'}')">${u.status==='banned'?'解封':'封禁'}</button>
+            <button class="btn danger sm" onclick="userAction('${esc(u.name)}','delete')">删除</button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无玩家</td></tr>';
+    }
+    async function createUser() {
+      const username = document.getElementById('new-user-name').value.trim();
+      const password = document.getElementById('new-user-pass').value;
+      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action:'create', username, password}) });
+      toast(data.message || '操作完成');
+      if (data.success) { document.getElementById('new-user-name').value = ''; document.getElementById('new-user-pass').value = ''; loadUsers(); }
+    }
+    async function userAction(username, action) {
+      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action, username}) });
+      toast(data.message || '操作完成');
+      if (data.success) loadUsers();
+    }
+    async function givePoints(username) {
+      const raw = prompt('输入要增加或减少的积分（如 50 或 -20）：');
+      if (raw == null || raw.trim() === '') return;
+      const amount = parseInt(raw, 10);
+      if (isNaN(amount)) return toast('请输入整数');
+      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action:'points', username, amount, absolute:false}) });
+      toast(data.message || '操作完成');
+      if (data.success) loadUsers();
+    }
+    async function loadShop() {
+      const data = await api('/api/shop/items');
+      document.getElementById('shop-body').innerHTML = (data.items || []).map(it => `
+        <tr>
+          <td>${esc(it.name)}</td>
+          <td>${esc(it.itemId)}</td>
+          <td>${it.amount}</td>
+          <td>${it.points}</td>
+          <td>${it.stock == null ? '无限' : it.stock}</td>
+          <td><button class="btn danger sm" onclick="deleteShop('${esc(it.id)}')">下架</button></td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无商品</td></tr>';
+    }
+    async function addShopItem() {
+      const payload = {
+        name: document.getElementById('shop-name').value.trim(),
+        itemId: document.getElementById('shop-item-id').value.trim(),
+        amount: parseInt(document.getElementById('shop-amount').value, 10) || 1,
+        points: parseInt(document.getElementById('shop-points').value, 10) || 0,
+        stock: document.getElementById('shop-stock').value.trim(),
+        description: document.getElementById('shop-desc').value.trim()
+      };
+      const data = await api('/api/admin/shop', { method:'POST', body: JSON.stringify(payload) });
+      toast(data.message || (data.success ? '上架成功' : '上架失败'));
+      if (data.success) loadShop();
+    }
+    async function deleteShop(id) {
+      const data = await api('/api/admin/shop/delete', { method:'POST', body: JSON.stringify({id}) });
+      toast(data.message || '操作完成');
+      if (data.success) loadShop();
+    }
+    async function loadCoupons() {
+      const data = await api('/api/admin/coupons');
+      document.getElementById('coupons-body').innerHTML = (data.coupons || []).map(c => `
+        <tr>
+          <td><code>${esc(c.code)}</code></td>
+          <td>${(c.items || []).map(i => esc(i.itemId) + ' x' + i.amount).join(', ')}</td>
+          <td>${esc(c.designatedPlayer || '不限')}</td>
+          <td><span class="badge ${c.used ? 'warn' : 'ok'}">${c.used ? '已使用' : '可用'}</span></td>
+          <td>${esc((c.expiresAt || '').slice(0, 10))}</td>
+          <td><button class="btn danger sm" onclick="deleteCoupon('${esc(c.code)}')">删除</button></td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无兑换码</td></tr>';
+    }
+    async function createCoupon() {
+      const payload = {
+        itemId: document.getElementById('cp-item-id').value.trim(),
+        amount: parseInt(document.getElementById('cp-amount').value, 10) || 1,
+        validDays: parseInt(document.getElementById('cp-days').value, 10) || 30,
+        designatedPlayer: document.getElementById('cp-player').value.trim(),
+        code: document.getElementById('cp-code').value.trim(),
+        oneTimeUse: true
+      };
+      const data = await api('/api/admin/coupons', { method:'POST', body: JSON.stringify(payload) });
+      toast(data.success ? ('已生成兑换码: ' + data.coupon.code) : (data.message || '生成失败'));
+      if (data.success) loadCoupons();
+    }
+    async function deleteCoupon(code) {
+      const data = await api('/api/admin/coupons/delete', { method:'POST', body: JSON.stringify({code}) });
+      toast(data.message || '操作完成');
+      if (data.success) loadCoupons();
+    }
+    checkStatus();
+  </script>
+</body>
+</html>
