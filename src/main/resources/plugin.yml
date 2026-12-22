@@ -8,7 +8,7 @@ description: All-in-one pure Minecraft plugin for GBC sign-in, points shop, coup
 commands:
   gbc:
     description: GBC 综合管理与玩家功能主指令
-    usage: /gbc <sign|shop|profile|top|passwd|admin|help>
+    usage: /gbc <sign|shop|claim|profile|top|passwd|admin|help>
     aliases: [gbcserver]
   coupon:
     description: 兑换物品兑换码
