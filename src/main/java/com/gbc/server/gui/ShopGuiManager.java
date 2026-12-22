@@ -203,6 +203,12 @@ public final class ShopGuiManager implements Listener {
             player.sendMessage(ChatColor.YELLOW + "[GBC] 正在处理上一笔购买，请稍候...");
             return;
         }
+        final Runnable releaseLock = new Runnable() {
+            @Override
+            public void run() {
+                purchasingPlayers.remove(playerId);
+            }
+        };
         scheduler.runAsync(new Runnable() {
             @Override
             public void run() {
@@ -224,19 +230,21 @@ public final class ShopGuiManager implements Listener {
                                 player.sendMessage(ChatColor.RED + "[GBC] " + result.message);
                             }
                         }
-                    });
-                } catch (SQLException ex) {
+                    }, releaseLock);
+                } catch (Throwable ex) {
                     purchasingPlayers.remove(playerId);
                     logger.log(Level.WARNING, "玩家购买商品异常: " + player.getName(), ex);
                     scheduler.runPlayerTask(player, new Runnable() {
                         @Override
                         public void run() {
-                            player.sendMessage(ChatColor.RED + "[GBC] 购买失败，请稍后重试。");
+                            if (player.isOnline()) {
+                                player.sendMessage(ChatColor.RED + "[GBC] 购买失败，请稍后重试。");
+                            }
                         }
                     });
                 }
             }
-        });
+        }, releaseLock);
     }
 
     private static final class ShopHolder implements InventoryHolder {

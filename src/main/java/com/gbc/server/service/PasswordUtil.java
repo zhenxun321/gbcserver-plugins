@@ -22,6 +22,15 @@ public final class PasswordUtil {
     private PasswordUtil() {
     }
 
+    public static void validatePasswordLength(String rawPassword, int minChars, String label) {
+        if (rawPassword == null || rawPassword.length() < minChars) {
+            throw new IllegalArgumentException(label + "长度需在 " + minChars + "-72 位之间（UTF-8 编码不超过 72 字节）");
+        }
+        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException(label + " UTF-8 编码不能超过 72 字节（避免 bcrypt 截断）");
+        }
+    }
+
     public static String hashPassword(String plain) {
         if (plain == null || plain.isEmpty()) {
             throw new IllegalArgumentException("密码不能为空");

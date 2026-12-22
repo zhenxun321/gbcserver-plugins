@@ -78,7 +78,8 @@ Configure `whitelist.mode` in `config.yml` or via `/admin`:
 | Command | Description | Module |
 | --- | --- | --- |
 | `/gbc profile` (alias `info`) | View points, check-in stats, and playtime | Core |
-| `/gbc passwd <password>` (alias `password`) | Set or update your Web portal password (6–72 chars) | Core |
+| `/gbc passwd <password>` (alias `password`) | Set your initial Web portal password (6–72 UTF-8 bytes; use the Web portal to change existing passwords) | Core |
+| `/gbc claim` | Manually claim pending offline or full-inventory deliveries | Core |
 | `/gbc sign` | Claim daily check-in points | Check-in |
 | `/gbc shop` | Open the in-game points shop chest GUI | Shop |
 | `/gbc top [points\|time]` (alias `rank`) | View points or playtime leaderboard | Leaderboard |

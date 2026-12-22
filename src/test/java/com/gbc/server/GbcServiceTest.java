@@ -3,8 +3,10 @@ package com.gbc.server;
 import com.gbc.server.config.PluginSettings;
 import com.gbc.server.model.Models;
 import com.gbc.server.service.GbcService;
+import com.gbc.server.service.ItemDeliveryService;
 import com.gbc.server.storage.DatabaseManager;
 import com.gbc.server.web.EmbeddedWebServer;
+import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.json.JSONObject;
 import org.junit.After;
@@ -410,6 +412,245 @@ public class GbcServiceTest {
             HttpResp banMissing = httpRaw("POST", base + "/api/admin/users/action",
                     "{\"action\":\"ban\",\"username\":\"NoSuchUser99\"}", adminLogin.cookie);
             assertEquals(404, banMissing.status);
+        } finally {
+            web.stop();
+        }
+    }
+
+    @Test
+    public void testResolveMaterialRejectsNonItemBlocks() {
+        assertEquals(Material.DIAMOND, ItemDeliveryService.resolveMaterial("minecraft:diamond"));
+        assertEquals(Material.DIAMOND, ItemDeliveryService.resolveMaterial("DIAMOND"));
+        assertNull(ItemDeliveryService.resolveMaterial("minecraft:air"));
+        assertNull(ItemDeliveryService.resolveMaterial("minecraft:cave_air"));
+        assertNull(ItemDeliveryService.resolveMaterial("minecraft:void_air"));
+        assertNull(ItemDeliveryService.resolveMaterial("minecraft:water"));
+        assertNull(ItemDeliveryService.resolveMaterial("minecraft:lava"));
+        assertNull(ItemDeliveryService.resolveMaterial("minecraft:fire"));
+        assertNull(ItemDeliveryService.resolveMaterial("minecraft:wall_torch"));
+        assertNull(ItemDeliveryService.resolveMaterial("LEGACY_DIAMOND"));
+        assertNull(ItemDeliveryService.resolveMaterial("not_a_real_item"));
+    }
+
+    @Test
+    public void testAuthAndPasswordChangeOutsideDbLock() throws Exception {
+        service.registerPlayer("LockTestUser", "initPass123", "active");
+        assertNull(service.authenticateWebPlayer("LockTestUser", "wrongPass"));
+        assertNull(service.authenticateWebPlayer("NonExistentUser", "initPass123"));
+
+        Models.UserProfile loggedIn = service.authenticateWebPlayer("LockTestUser", "initPass123");
+        assertNotNull(loggedIn);
+        assertTrue(loggedIn.authorizedUntil > System.currentTimeMillis());
+
+        assertFalse(service.changePlayerPassword("LockTestUser", "wrongOld", "newPass456"));
+        assertTrue(service.changePlayerPassword("LockTestUser", "initPass123", "newPass456"));
+        assertNull(service.authenticateWebPlayer("LockTestUser", "initPass123"));
+        assertNotNull(service.authenticateWebPlayer("LockTestUser", "newPass456"));
+
+        assertTrue(service.updateUserStatus("LockTestUser", "banned"));
+        try {
+            service.authenticateWebPlayer("LockTestUser", "newPass456");
+            fail("被封禁账号登录应抛出 IllegalStateException");
+        } catch (IllegalStateException ex) {
+            assertTrue(ex.getMessage().contains("封禁"));
+        }
+
+        service.setAdminAccount("adminCheck", "StrongAdmin99");
+        assertTrue(service.verifyAdminLogin("adminCheck", "StrongAdmin99"));
+        assertFalse(service.verifyAdminLogin("adminCheck", "WrongAdmin99"));
+        assertFalse(service.verifyAdminLogin("unknownAdmin", "StrongAdmin99"));
+    }
+
+    @Test
+    public void testWebServerTimeoutDefaultsAndBoundedPool() throws Exception {
+        int port;
+        try (ServerSocket ss = new ServerSocket(0)) {
+            port = ss.getLocalPort();
+        }
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("web.enabled", true);
+        yaml.set("web.bind-host", "127.0.0.1");
+        yaml.set("web.port", port);
+        service.updateSettings(PluginSettings.fromConfig(yaml));
+
+        EmbeddedWebServer web = new EmbeddedWebServer(service, new EmbeddedWebServer.ServerBridge() {
+            @Override
+            public Models.ServerSnapshot captureServerSnapshot() {
+                PluginSettings s = service.getSettings();
+                return new Models.ServerSnapshot("TestMC", "1.21", "Test", 1, 20,
+                        Collections.singletonList("Steve"), s.whitelistMode.name().toLowerCase(),
+                        s.shopEnabled, s.signInEnabled, s.couponEnabled, s.leaderboardEnabled,
+                        s.webAllowRegistration, "/admin".equals(s.webAdminPath));
+            }
+
+            @Override
+            public List<String> listServerMaterials() {
+                return Collections.singletonList("minecraft:diamond");
+            }
+
+            @Override
+            public boolean isValidMaterial(String itemId) {
+                return ItemDeliveryService.resolveMaterial(itemId) != null;
+            }
+
+            @Override
+            public void triggerDeliveryIfOnline(String playerName) {
+            }
+
+            @Override
+            public PluginSettings updateConfigFromWeb(JSONObject patch) {
+                return service.getSettings();
+            }
+        }, Logger.getLogger("gbc-test-timeout"));
+
+        web.start();
+        try {
+            assertNotNull(System.getProperty("sun.net.httpserver.maxReqTime"));
+            assertNotNull(System.getProperty("sun.net.httpserver.maxRspTime"));
+            String url = "http://127.0.0.1:" + port + "/api/status";
+            for (int i = 0; i < 6; i++) {
+                HttpResp resp = httpRaw("GET", url, null, null);
+                assertEquals(200, resp.status);
+            }
+        } finally {
+            web.stop();
+        }
+    }
+
+    @Test
+    public void testUtf8Password72ByteGuardAndWebAuthRevocation() throws Exception {
+        // 25 个中文字符 = 75 字节（字符数 <= 72 但 UTF-8 字节 > 72），必须拦截避免 bcrypt 静默截断
+        String tooLongUtf8 = "密密密密密密密密密密密密密密密密密密密密密密密密密";
+        assertEquals(25, tooLongUtf8.length());
+        assertTrue(tooLongUtf8.getBytes(StandardCharsets.UTF_8).length > 72);
+        try {
+            service.registerPlayer("Utf8User", tooLongUtf8, "active");
+            fail("超过 72 UTF-8 字节的密码应被拒绝");
+        } catch (IllegalArgumentException ex) {
+            assertTrue(ex.getMessage().contains("72"));
+        }
+        try {
+            service.setAdminAccount("adminUtf8", tooLongUtf8);
+            fail("超过 72 UTF-8 字节的管理员密码应被拒绝");
+        } catch (IllegalArgumentException ex) {
+            assertTrue(ex.getMessage().contains("72"));
+        }
+
+        // 24 个中文字符 = 72 字节，允许注册
+        String exact72Utf8 = "密密密密密密密密密密密密密密密密密密密密密密密密";
+        assertEquals(72, exact72Utf8.getBytes(StandardCharsets.UTF_8).length);
+        service.registerPlayer("Utf8User", exact72Utf8, "active");
+
+        Models.UserProfile auth1 = service.authenticateWebPlayer("Utf8User", exact72Utf8);
+        assertNotNull(auth1);
+        assertTrue(auth1.authorizedUntil > System.currentTimeMillis());
+
+        // 改密后应立即撤销 web_auth 进服授权窗口
+        assertTrue(service.changePlayerPassword("Utf8User", exact72Utf8, "newPass789"));
+        assertEquals(0L, service.getUserByName("Utf8User").authorizedUntil);
+
+        // 重新登录后调用 setPlayerPassword（管理员重置密码）同样撤销 web_auth
+        assertNotNull(service.authenticateWebPlayer("Utf8User", "newPass789"));
+        assertTrue(service.getUserByName("Utf8User").authorizedUntil > 0L);
+        service.setPlayerPassword("Utf8User", "resetPass999");
+        assertEquals(0L, service.getUserByName("Utf8User").authorizedUntil);
+
+        // 重新登录后 clearPlayerWebAuth 撤销 web_auth
+        assertNotNull(service.authenticateWebPlayer("Utf8User", "resetPass999"));
+        service.clearPlayerWebAuth("Utf8User");
+        assertEquals(0L, service.getUserByName("Utf8User").authorizedUntil);
+    }
+
+    @Test
+    public void testWebSecurityP2ShopDisabledLogoutSessionCapAndPagination() throws Exception {
+        int port;
+        try (ServerSocket ss = new ServerSocket(0)) {
+            port = ss.getLocalPort();
+        }
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("web.enabled", true);
+        yaml.set("web.bind-host", "127.0.0.1");
+        yaml.set("web.port", port);
+        yaml.set("shop.enabled", false);
+        service.updateSettings(PluginSettings.fromConfig(yaml));
+
+        service.setAdminAccount("adminP2", "AdminPass123");
+        service.registerPlayer("PlayerA", "pass1234", "active");
+        service.registerPlayer("PlayerB", "pass1234", "active");
+        service.createCoupon("CP1", Collections.singletonList(new Models.CouponReward("minecraft:diamond", 1)), "", 10, true);
+        service.createCoupon("CP2", Collections.singletonList(new Models.CouponReward("minecraft:emerald", 2)), "", 10, false);
+
+        EmbeddedWebServer web = new EmbeddedWebServer(service, new EmbeddedWebServer.ServerBridge() {
+            @Override
+            public Models.ServerSnapshot captureServerSnapshot() {
+                PluginSettings s = service.getSettings();
+                return new Models.ServerSnapshot("TestMC", "1.21", "Test", 1, 20,
+                        Collections.singletonList("PlayerA"), s.whitelistMode.name().toLowerCase(),
+                        s.shopEnabled, s.signInEnabled, s.couponEnabled, s.leaderboardEnabled,
+                        s.webAllowRegistration, "/admin".equals(s.webAdminPath));
+            }
+
+            @Override
+            public List<String> listServerMaterials() {
+                return Collections.singletonList("minecraft:diamond");
+            }
+
+            @Override
+            public boolean isValidMaterial(String itemId) {
+                return ItemDeliveryService.resolveMaterial(itemId) != null;
+            }
+
+            @Override
+            public void triggerDeliveryIfOnline(String playerName) {
+            }
+
+            @Override
+            public PluginSettings updateConfigFromWeb(JSONObject patch) {
+                return service.getSettings();
+            }
+        }, Logger.getLogger("gbc-test-p2"));
+
+        web.start();
+        try {
+            String base = "http://127.0.0.1:" + port;
+            // 1. 商城关闭时公共接口返回 403，管理员接口 /api/admin/shop 仍返回 200
+            assertEquals(403, httpRaw("GET", base + "/api/shop/items", null, null).status);
+            HttpResp adminLogin = httpRaw("POST", base + "/api/admin/login",
+                    "{\"username\":\"adminP2\",\"password\":\"AdminPass123\"}", null);
+            assertEquals(200, adminLogin.status);
+            assertEquals(200, httpRaw("GET", base + "/api/admin/shop", null, adminLogin.cookie).status);
+
+            // 2. 分页接口返回 total / limit / offset 且切片准确
+            JSONObject usersPage = httpJson("GET", base + "/api/admin/users?limit=1&offset=1", null, adminLogin.cookie);
+            assertEquals(2, usersPage.getInt("total"));
+            assertEquals(1, usersPage.getJSONArray("users").length());
+            JSONObject couponsPage = httpJson("GET", base + "/api/admin/coupons?limit=1&offset=0", null, adminLogin.cookie);
+            assertEquals(2, couponsPage.getInt("total"));
+            assertEquals(1, couponsPage.getJSONArray("coupons").length());
+
+            // 3. 单账号会话上限（最多 5 个）：第 6 次登录淘汰最旧会话，但不影响 PlayerB
+            HttpResp bLogin = httpRaw("POST", base + "/api/auth/login",
+                    "{\"username\":\"PlayerB\",\"password\":\"pass1234\"}", null);
+            assertEquals(200, bLogin.status);
+            String firstACookie = null;
+            String lastACookie = null;
+            for (int i = 0; i < 6; i++) {
+                HttpResp aLogin = httpRaw("POST", base + "/api/auth/login",
+                        "{\"username\":\"PlayerA\",\"password\":\"pass1234\"}", null);
+                assertEquals(200, aLogin.status);
+                if (i == 0) {
+                    firstACookie = aLogin.cookie;
+                }
+                lastACookie = aLogin.cookie;
+            }
+            assertEquals(401, httpRaw("GET", base + "/api/player/me", null, firstACookie).status);
+            assertEquals(200, httpRaw("GET", base + "/api/player/me", null, lastACookie).status);
+            assertEquals(200, httpRaw("GET", base + "/api/player/me", null, bLogin.cookie).status);
+
+            // 4. 退出登录同步清除 web_auth 授权窗口
+            assertTrue(service.getUserByName("PlayerA").authorizedUntil > 0L);
+            assertEquals(200, httpRaw("POST", base + "/api/auth/logout", "{}", lastACookie).status);
+            assertEquals(0L, service.getUserByName("PlayerA").authorizedUntil);
         } finally {
             web.stop();
         }

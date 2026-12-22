@@ -130,6 +130,12 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         }
     }
 
+    public void flushPendingForPlayer(org.bukkit.entity.Player player) {
+        if (deliveryService != null && player != null) {
+            deliveryService.flushPendingForPlayer(player);
+        }
+    }
+
     public void invalidateAdminWebSessions() {
         if (webServer != null) {
             webServer.invalidateAllAdminSessions();

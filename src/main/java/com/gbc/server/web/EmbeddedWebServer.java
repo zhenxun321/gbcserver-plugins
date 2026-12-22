@@ -28,10 +28,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -43,9 +46,28 @@ public final class EmbeddedWebServer {
     private static final int MAX_BODY_BYTES = 64 * 1024;
     private static final int MAX_FAILURE_ENTRIES = 4096;
     private static final int MAX_SESSION_ENTRIES = 4096;
+    private static final int MAX_SESSIONS_PER_PRINCIPAL = 5;
     private static final long PRUNE_INTERVAL_MS = 60_000L;
+    private static final int HTTP_CORE_THREADS = 4;
+    private static final int HTTP_MAX_THREADS = 16;
+    private static final int HTTP_QUEUE_CAPACITY = 64;
+    private static final String DEFAULT_MAX_REQ_TIME_SECONDS = "15";
+    private static final String DEFAULT_MAX_RSP_TIME_SECONDS = "30";
     private static final String PLAYER_COOKIE = "gbc_player_session";
     private static final String ADMIN_COOKIE = "gbc_admin_session";
+
+    static {
+        // 在 JDK HttpServer ServerConfig 静态初始化前设置默认防慢速连接超时（尊重用户手动传入的 JVM 参数）
+        if (System.getProperty("sun.net.httpserver.maxReqTime") == null) {
+            System.setProperty("sun.net.httpserver.maxReqTime", DEFAULT_MAX_REQ_TIME_SECONDS);
+        }
+        if (System.getProperty("sun.net.httpserver.maxRspTime") == null) {
+            System.setProperty("sun.net.httpserver.maxRspTime", DEFAULT_MAX_RSP_TIME_SECONDS);
+        }
+        if (System.getProperty("sun.net.httpserver.nodelay") == null) {
+            System.setProperty("sun.net.httpserver.nodelay", "true");
+        }
+    }
 
     public interface ServerBridge {
         Models.ServerSnapshot captureServerSnapshot();
@@ -99,16 +121,22 @@ public final class EmbeddedWebServer {
         stop();
         InetSocketAddress addr = new InetSocketAddress(s.webBindHost, s.webPort);
         HttpServer server = HttpServer.create(addr, 64);
-        ExecutorService pool = Executors.newFixedThreadPool(4, new ThreadFactory() {
-            private int idx = 1;
-
-            @Override
-            public Thread newThread(Runnable r) {
-                Thread t = new Thread(r, "GBC-Web-" + (idx++));
-                t.setDaemon(true);
-                return t;
-            }
-        });
+        final AtomicInteger threadIdx = new AtomicInteger(1);
+        ExecutorService pool = new ThreadPoolExecutor(
+                HTTP_CORE_THREADS,
+                HTTP_MAX_THREADS,
+                60L,
+                TimeUnit.SECONDS,
+                new ArrayBlockingQueue<Runnable>(HTTP_QUEUE_CAPACITY),
+                new ThreadFactory() {
+                    @Override
+                    public Thread newThread(Runnable r) {
+                        Thread t = new Thread(r, "GBC-Web-" + threadIdx.getAndIncrement());
+                        t.setDaemon(true);
+                        return t;
+                    }
+                },
+                new ThreadPoolExecutor.AbortPolicy());
         server.setExecutor(pool);
         server.createContext("/", new RootHandler());
         server.start();
@@ -300,6 +328,10 @@ public final class EmbeddedWebServer {
                 handleAdminUserAction(ex);
                 return;
             }
+            if ("/api/admin/shop".equals(path) && "GET".equals(method)) {
+                handleAdminListShop(ex);
+                return;
+            }
             if ("/api/admin/shop".equals(path) && "POST".equals(method)) {
                 handleAdminAddShop(ex);
                 return;
@@ -361,6 +393,14 @@ public final class EmbeddedWebServer {
     }
 
     private void handleShopItems(HttpExchange ex) throws IOException, SQLException {
+        if (!service.getSettings().shopEnabled) {
+            sendJson(ex, 403, errorJson("积分商城模块未启用（可在 config.yml 或 Web 管理端开启）"));
+            return;
+        }
+        handleAdminListShop(ex);
+    }
+
+    private void handleAdminListShop(HttpExchange ex) throws IOException, SQLException {
         List<Models.ShopItem> items = service.listShopItems();
         JSONArray arr = new JSONArray();
         for (Models.ShopItem item : items) {
@@ -417,14 +457,25 @@ public final class EmbeddedWebServer {
         }
         String username = body.optString("username", "").trim();
         String password = body.optString("password", "");
+        String userLockKey = username.isEmpty() ? null : ("player-user:" + PasswordUtil.normalizeNameKey(username));
+        if (userLockKey != null && isLockedOut(userLockKey)) {
+            sendJson(ex, 429, errorJson("该账号登录失败次数过多，请稍后再试"));
+            return;
+        }
         try {
             Models.UserProfile profile = service.authenticateWebPlayer(username, password);
             if (profile == null) {
                 recordFailure(lockKey);
+                if (userLockKey != null) {
+                    recordFailure(userLockKey);
+                }
                 sendJson(ex, 401, errorJson("用户名或密码错误"));
                 return;
             }
             clearFailure(lockKey);
+            if (userLockKey != null) {
+                clearFailure(userLockKey);
+            }
             String token = PasswordUtil.randomToken(32);
             long ttlMs = service.getSettings().webPlayerSessionMs;
             putSessionBounded(playerSessions, token, new SessionInfo(profile.name, System.currentTimeMillis() + ttlMs));
@@ -622,12 +673,23 @@ public final class EmbeddedWebServer {
         }
         String username = body.optString("username", "").trim();
         String password = body.optString("password", "");
+        String userLockKey = username.isEmpty() ? null : ("admin-user:" + username.toLowerCase(Locale.ROOT));
+        if (userLockKey != null && isLockedOut(userLockKey)) {
+            sendJson(ex, 429, errorJson("管理员账号登录失败次数过多，请稍后再试"));
+            return;
+        }
         if (!service.verifyAdminLogin(username, password)) {
             recordFailure(lockKey);
+            if (userLockKey != null) {
+                recordFailure(userLockKey);
+            }
             sendJson(ex, 401, errorJson("管理员账号或密码错误"));
             return;
         }
         clearFailure(lockKey);
+        if (userLockKey != null) {
+            clearFailure(userLockKey);
+        }
         String token = PasswordUtil.randomToken(32);
         long ttlMs = service.getSettings().webAdminSessionMs;
         putSessionBounded(adminSessions, token, new SessionInfo(username, System.currentTimeMillis() + ttlMs));
@@ -652,8 +714,25 @@ public final class EmbeddedWebServer {
         sendJson(ex, 200, res);
     }
 
+    private static int parseQueryInt(Map<String, String> q, String key, int def, int min, int max) {
+        String raw = q.get(key);
+        if (raw == null || raw.trim().isEmpty()) {
+            return def;
+        }
+        try {
+            int val = Integer.parseInt(raw.trim());
+            return Math.max(min, Math.min(max, val));
+        } catch (NumberFormatException ex) {
+            return def;
+        }
+    }
+
     private void handleAdminListUsers(HttpExchange ex) throws IOException, SQLException {
-        List<Models.UserProfile> users = service.listAllUsers();
+        Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
+        int limit = parseQueryInt(q, "limit", 100, 1, 500);
+        int offset = parseQueryInt(q, "offset", 0, 0, Integer.MAX_VALUE);
+        List<Models.UserProfile> users = service.listUsersPage(limit, offset);
+        int total = service.countUsers();
         JSONArray arr = new JSONArray();
         for (Models.UserProfile u : users) {
             arr.put(u.toJson());
@@ -661,6 +740,9 @@ public final class EmbeddedWebServer {
         JSONObject res = new JSONObject();
         res.put("success", true);
         res.put("users", arr);
+        res.put("total", total);
+        res.put("limit", limit);
+        res.put("offset", offset);
         sendJson(ex, 200, res);
     }
 
@@ -766,7 +848,11 @@ public final class EmbeddedWebServer {
     }
 
     private void handleAdminListCoupons(HttpExchange ex) throws IOException, SQLException {
-        List<Models.CouponRecord> list = service.listCoupons();
+        Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
+        int limit = parseQueryInt(q, "limit", 100, 1, 300);
+        int offset = parseQueryInt(q, "offset", 0, 0, Integer.MAX_VALUE);
+        List<Models.CouponRecord> list = service.listCouponsPage(limit, offset);
+        int total = service.countCoupons();
         JSONArray arr = new JSONArray();
         for (Models.CouponRecord c : list) {
             arr.put(c.toJson());
@@ -774,6 +860,9 @@ public final class EmbeddedWebServer {
         JSONObject res = new JSONObject();
         res.put("success", true);
         res.put("coupons", arr);
+        res.put("total", total);
+        res.put("limit", limit);
+        res.put("offset", offset);
         sendJson(ex, 200, res);
     }
 
@@ -844,7 +933,14 @@ public final class EmbeddedWebServer {
     private void handleLogout(HttpExchange ex, String cookieName, Map<String, SessionInfo> store) throws IOException {
         String token = readCookie(ex, cookieName);
         if (token != null) {
-            store.remove(token);
+            SessionInfo removed = store.remove(token);
+            if (removed != null && store == playerSessions) {
+                try {
+                    service.clearPlayerWebAuth(removed.principal);
+                } catch (SQLException ignored) {
+                    // 登出仍继续清理浏览器 Cookie
+                }
+            }
         }
         setSessionCookie(ex, cookieName, "", 0);
         JSONObject res = new JSONObject();
@@ -893,7 +989,7 @@ public final class EmbeddedWebServer {
         if (loginFailures.size() >= MAX_FAILURE_ENTRIES && !loginFailures.containsKey(key)) {
             pruneFailureMap(now, s.webLockoutMs);
             if (loginFailures.size() >= MAX_FAILURE_ENTRIES) {
-                return;
+                evictOldestFailureEntry(now);
             }
         }
         FailureWindow w = loginFailures.computeIfAbsent(key, k -> new FailureWindow());
@@ -904,6 +1000,34 @@ public final class EmbeddedWebServer {
                 w.lockedUntil = now + s.webLockoutMs;
                 w.count = 0;
             }
+        }
+    }
+
+    private void evictOldestFailureEntry(long now) {
+        String oldestUnlockedKey = null;
+        long oldestUnlockedTouch = Long.MAX_VALUE;
+        String oldestAnyKey = null;
+        long oldestAnyTouch = Long.MAX_VALUE;
+        for (Map.Entry<String, FailureWindow> entry : loginFailures.entrySet()) {
+            FailureWindow w = entry.getValue();
+            long touched;
+            boolean locked;
+            synchronized (w) {
+                touched = w.lastTouchedAt;
+                locked = w.lockedUntil > now;
+            }
+            if (!locked && touched < oldestUnlockedTouch) {
+                oldestUnlockedTouch = touched;
+                oldestUnlockedKey = entry.getKey();
+            }
+            if (touched < oldestAnyTouch) {
+                oldestAnyTouch = touched;
+                oldestAnyKey = entry.getKey();
+            }
+        }
+        String victim = oldestUnlockedKey != null ? oldestUnlockedKey : oldestAnyKey;
+        if (victim != null) {
+            loginFailures.remove(victim);
         }
     }
 
@@ -924,6 +1048,28 @@ public final class EmbeddedWebServer {
 
     private static void putSessionBounded(Map<String, SessionInfo> store, String token, SessionInfo info) {
         long now = System.currentTimeMillis();
+        // 单账号会话数上限：避免单账号反复登录挤掉其他玩家的会话
+        String principalKey = PasswordUtil.normalizeNameKey(info.principal);
+        int principalCount = 0;
+        String oldestPrincipalToken = null;
+        long oldestPrincipalExp = Long.MAX_VALUE;
+        for (Map.Entry<String, SessionInfo> entry : store.entrySet()) {
+            SessionInfo cur = entry.getValue();
+            if (cur == null || cur.expiresAt <= now) {
+                store.remove(entry.getKey());
+                continue;
+            }
+            if (PasswordUtil.normalizeNameKey(cur.principal).equals(principalKey)) {
+                principalCount++;
+                if (cur.expiresAt < oldestPrincipalExp) {
+                    oldestPrincipalExp = cur.expiresAt;
+                    oldestPrincipalToken = entry.getKey();
+                }
+            }
+        }
+        if (principalCount >= MAX_SESSIONS_PER_PRINCIPAL && oldestPrincipalToken != null) {
+            store.remove(oldestPrincipalToken);
+        }
         if (store.size() >= MAX_SESSION_ENTRIES) {
             pruneSessionMap(store, now);
             if (store.size() >= MAX_SESSION_ENTRIES) {

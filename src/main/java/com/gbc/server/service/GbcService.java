@@ -98,9 +98,7 @@ public final class GbcService {
         if (!PasswordUtil.isValidMinecraftUsername(username)) {
             throw new IllegalArgumentException("用户名必须为 3-16 位字母、数字或下划线");
         }
-        if (rawPassword == null || rawPassword.length() < 6 || rawPassword.length() > 72) {
-            throw new IllegalArgumentException("密码长度需在 6-72 位之间");
-        }
+        PasswordUtil.validatePasswordLength(rawPassword, 6, "密码");
         final String trimmed = username.trim();
         final String nameKey = PasswordUtil.normalizeNameKey(trimmed);
         final String hash = PasswordUtil.hashPassword(rawPassword);
@@ -125,12 +123,56 @@ public final class GbcService {
         });
     }
 
+    private static final class AuthSnapshot {
+        final long userId;
+        final String passwordHash;
+        final String status;
+
+        AuthSnapshot(long userId, String passwordHash, String status) {
+            this.userId = userId;
+            this.passwordHash = passwordHash;
+            this.status = status;
+        }
+    }
+
     public Models.UserProfile authenticateWebPlayer(final String username, final String rawPassword) throws SQLException {
         final String nameKey = PasswordUtil.normalizeNameKey(username);
         if (nameKey.isEmpty()) {
             PasswordUtil.verifyPassword("invalid", "");
             return null;
         }
+
+        // 先在短锁内读取哈希快照，避免在全局 dbLock 内执行耗时的 BCrypt 计算
+        final AuthSnapshot snapshot = db.withConnection(new DatabaseManager.SqlCallback<AuthSnapshot>() {
+            @Override
+            public AuthSnapshot execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT id, password_hash, status FROM users WHERE name_key = ?")) {
+                    ps.setString(1, nameKey);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            return new AuthSnapshot(
+                                    rs.getLong("id"),
+                                    rs.getString("password_hash"),
+                                    rs.getString("status"));
+                        }
+                    }
+                }
+                return new AuthSnapshot(-1L, null, null);
+            }
+        });
+
+        // 在 dbLock 之外执行 BCrypt 校验（用户不存在时也会走虚拟哈希防计时侧信道）
+        if (!PasswordUtil.verifyPassword(rawPassword, snapshot.passwordHash) || snapshot.userId < 0) {
+            return null;
+        }
+        if ("banned".equals(snapshot.status)) {
+            throw new IllegalStateException("该账号已被封禁");
+        }
+        if (!"active".equals(snapshot.status)) {
+            throw new IllegalStateException("该账号尚未激活，请联系管理员");
+        }
+
         final long now = System.currentTimeMillis();
         final long authUntil = now + getSettings().webAuthWindowMs;
         final String nowIso = ISO_INSTANT.format(Instant.ofEpochMilli(now));
@@ -138,27 +180,23 @@ public final class GbcService {
         return db.inTransaction(new DatabaseManager.SqlCallback<Models.UserProfile>() {
             @Override
             public Models.UserProfile execute(Connection conn) throws SQLException {
-                String storedHash = null;
-                long userId = -1;
-                String status = null;
+                String currentStatus = null;
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT id, password_hash, status FROM users WHERE name_key = ?")) {
-                    ps.setString(1, nameKey);
+                        "SELECT status FROM users WHERE id = ?")) {
+                    ps.setLong(1, snapshot.userId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) {
-                            userId = rs.getLong("id");
-                            storedHash = rs.getString("password_hash");
-                            status = rs.getString("status");
+                            currentStatus = rs.getString("status");
                         }
                     }
                 }
-                if (userId < 0 || !PasswordUtil.verifyPassword(rawPassword, storedHash)) {
+                if (currentStatus == null) {
                     return null;
                 }
-                if ("banned".equals(status)) {
+                if ("banned".equals(currentStatus)) {
                     throw new IllegalStateException("该账号已被封禁");
                 }
-                if (!"active".equals(status)) {
+                if (!"active".equals(currentStatus)) {
                     throw new IllegalStateException("该账号尚未激活，请联系管理员");
                 }
                 try (PreparedStatement ps = conn.prepareStatement(
@@ -166,18 +204,16 @@ public final class GbcService {
                     ps.setLong(1, authUntil);
                     ps.setString(2, nowIso);
                     ps.setLong(3, now);
-                    ps.setLong(4, userId);
+                    ps.setLong(4, snapshot.userId);
                     ps.executeUpdate();
                 }
-                return findUserByIdTx(conn, userId);
+                return findUserByIdTx(conn, snapshot.userId);
             }
         });
     }
 
     public void setPlayerPassword(final String username, final String newPassword) throws SQLException {
-        if (newPassword == null || newPassword.length() < 6 || newPassword.length() > 72) {
-            throw new IllegalArgumentException("密码长度需在 6-72 位之间");
-        }
+        PasswordUtil.validatePasswordLength(newPassword, 6, "密码");
         final String nameKey = PasswordUtil.normalizeNameKey(username);
         final String hash = PasswordUtil.hashPassword(newPassword);
         final long now = System.currentTimeMillis();
@@ -192,7 +228,7 @@ public final class GbcService {
                     ensureSignAccountTx(conn, userId, now);
                 } else {
                     try (PreparedStatement ps = conn.prepareStatement(
-                            "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")) {
+                            "UPDATE users SET password_hash = ?, authorized_until = 0, updated_at = ? WHERE id = ?")) {
                         ps.setString(1, hash);
                         ps.setLong(2, now);
                         ps.setLong(3, existing.id);
@@ -204,39 +240,64 @@ public final class GbcService {
         });
     }
 
-    public boolean changePlayerPassword(final String username, final String oldPassword, final String newPassword) throws SQLException {
-        if (newPassword == null || newPassword.length() < 6 || newPassword.length() > 72) {
-            throw new IllegalArgumentException("新密码长度需在 6-72 位之间");
-        }
+    public void clearPlayerWebAuth(final String username) throws SQLException {
         final String nameKey = PasswordUtil.normalizeNameKey(username);
+        if (nameKey.isEmpty()) {
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        db.inTransaction(new DatabaseManager.SqlCallback<Void>() {
+            @Override
+            public Void execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE users SET authorized_until = 0, updated_at = ? WHERE name_key = ?")) {
+                    ps.setLong(1, now);
+                    ps.setString(2, nameKey);
+                    ps.executeUpdate();
+                }
+                return null;
+            }
+        });
+    }
+
+    public boolean changePlayerPassword(final String username, final String oldPassword, final String newPassword) throws SQLException {
+        PasswordUtil.validatePasswordLength(newPassword, 6, "新密码");
+        final String nameKey = PasswordUtil.normalizeNameKey(username);
+        final AuthSnapshot snapshot = db.withConnection(new DatabaseManager.SqlCallback<AuthSnapshot>() {
+            @Override
+            public AuthSnapshot execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT id, password_hash, status FROM users WHERE name_key = ?")) {
+                    ps.setString(1, nameKey);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            return new AuthSnapshot(
+                                    rs.getLong("id"),
+                                    rs.getString("password_hash"),
+                                    rs.getString("status"));
+                        }
+                    }
+                }
+                return new AuthSnapshot(-1L, null, null);
+            }
+        });
+        // 在 dbLock 之外执行旧密码 BCrypt 校验与新密码哈希
+        if (!PasswordUtil.verifyPassword(oldPassword, snapshot.passwordHash) || snapshot.userId < 0) {
+            return false;
+        }
+        final String nextHash = PasswordUtil.hashPassword(newPassword);
         final long now = System.currentTimeMillis();
         return db.inTransaction(new DatabaseManager.SqlCallback<Boolean>() {
             @Override
             public Boolean execute(Connection conn) throws SQLException {
-                String storedHash = null;
-                long userId = -1;
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT id, password_hash FROM users WHERE name_key = ?")) {
-                    ps.setString(1, nameKey);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            userId = rs.getLong("id");
-                            storedHash = rs.getString("password_hash");
-                        }
-                    }
-                }
-                if (userId < 0 || !PasswordUtil.verifyPassword(oldPassword, storedHash)) {
-                    return false;
-                }
-                String nextHash = PasswordUtil.hashPassword(newPassword);
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")) {
+                        "UPDATE users SET password_hash = ?, authorized_until = 0, updated_at = ? WHERE id = ? AND password_hash = ?")) {
                     ps.setString(1, nextHash);
                     ps.setLong(2, now);
-                    ps.setLong(3, userId);
-                    ps.executeUpdate();
+                    ps.setLong(3, snapshot.userId);
+                    ps.setString(4, snapshot.passwordHash);
+                    return ps.executeUpdate() > 0;
                 }
-                return true;
             }
         });
     }
@@ -283,6 +344,24 @@ public final class GbcService {
     }
 
     public List<Models.UserProfile> listAllUsers() throws SQLException {
+        return listUsersPage(500, 0);
+    }
+
+    public int countUsers() throws SQLException {
+        return db.withConnection(new DatabaseManager.SqlCallback<Integer>() {
+            @Override
+            public Integer execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM users");
+                     ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? rs.getInt(1) : 0;
+                }
+            }
+        });
+    }
+
+    public List<Models.UserProfile> listUsersPage(final int limit, final int offset) throws SQLException {
+        final int safeLimit = Math.max(1, Math.min(500, limit));
+        final int safeOffset = Math.max(0, offset);
         return db.withConnection(new DatabaseManager.SqlCallback<List<Models.UserProfile>>() {
             @Override
             public List<Models.UserProfile> execute(Connection conn) throws SQLException {
@@ -292,11 +371,14 @@ public final class GbcService {
                         + "COALESCE(s.total_days, 0) AS total_days, COALESCE(s.consecutive_days, 0) AS consecutive_days, "
                         + "s.last_sign, COALESCE(s.points, 0) AS points "
                         + "FROM users u LEFT JOIN sign_accounts s ON s.user_id = u.id "
-                        + "ORDER BY u.id DESC LIMIT 500";
-                try (PreparedStatement ps = conn.prepareStatement(sql);
-                     ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        list.add(mapUserProfile(rs));
+                        + "ORDER BY u.id DESC LIMIT ? OFFSET ?";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setInt(1, safeLimit);
+                    ps.setInt(2, safeOffset);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            list.add(mapUserProfile(rs));
+                        }
                     }
                 }
                 return list;
@@ -691,14 +773,34 @@ public final class GbcService {
     }
 
     public List<Models.CouponRecord> listCoupons() throws SQLException {
+        return listCouponsPage(300, 0);
+    }
+
+    public int countCoupons() throws SQLException {
+        return db.withConnection(new DatabaseManager.SqlCallback<Integer>() {
+            @Override
+            public Integer execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM coupons");
+                     ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? rs.getInt(1) : 0;
+                }
+            }
+        });
+    }
+
+    public List<Models.CouponRecord> listCouponsPage(final int limit, final int offset) throws SQLException {
+        final int safeLimit = Math.max(1, Math.min(300, limit));
+        final int safeOffset = Math.max(0, offset);
         return db.withConnection(new DatabaseManager.SqlCallback<List<Models.CouponRecord>>() {
             @Override
             public List<Models.CouponRecord> execute(Connection conn) throws SQLException {
                 List<Models.CouponRecord> list = new ArrayList<>();
                 try (PreparedStatement ps = conn.prepareStatement(
                         "SELECT code, type, designated_player, expires_at, one_time_use, used, created_at "
-                                + "FROM coupons ORDER BY updated_at DESC LIMIT 300");
-                     ResultSet rs = ps.executeQuery()) {
+                                + "FROM coupons ORDER BY updated_at DESC LIMIT ? OFFSET ?")) {
+                    ps.setInt(1, safeLimit);
+                    ps.setInt(2, safeOffset);
+                    try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         String code = rs.getString("code");
                         List<Models.CouponReward> items = loadCouponItemsTx(conn, code);
@@ -712,6 +814,7 @@ public final class GbcService {
                                 rs.getString("created_at"),
                                 items
                         ));
+                    }
                     }
                 }
                 return list;
@@ -937,9 +1040,7 @@ public final class GbcService {
         if (username == null || username.trim().length() < 3 || username.trim().length() > 32) {
             throw new IllegalArgumentException("管理员用户名长度需在 3-32 位之间");
         }
-        if (rawPassword == null || rawPassword.length() < 8 || rawPassword.length() > 72) {
-            throw new IllegalArgumentException("管理员密码长度需在 8-72 位之间");
-        }
+        PasswordUtil.validatePasswordLength(rawPassword, 8, "管理员密码");
         final String cleanUser = username.trim();
         final String hash = PasswordUtil.hashPassword(rawPassword);
         final long now = System.currentTimeMillis();
@@ -963,22 +1064,22 @@ public final class GbcService {
 
     public boolean verifyAdminLogin(final String username, final String rawPassword) throws SQLException {
         final String cleanUser = username == null ? "" : username.trim();
-        return db.withConnection(new DatabaseManager.SqlCallback<Boolean>() {
+        final String hash = db.withConnection(new DatabaseManager.SqlCallback<String>() {
             @Override
-            public Boolean execute(Connection conn) throws SQLException {
-                String hash = null;
+            public String execute(Connection conn) throws SQLException {
                 try (PreparedStatement ps = conn.prepareStatement(
                         "SELECT password_hash FROM admin_users WHERE username = ?")) {
                     ps.setString(1, cleanUser);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) {
-                            hash = rs.getString(1);
+                            return rs.getString(1);
                         }
                     }
                 }
-                return PasswordUtil.verifyPassword(rawPassword, hash);
+                return null;
             }
         });
+        return PasswordUtil.verifyPassword(rawPassword, hash);
     }
 
     // ==================== 内部辅助方法 ====================

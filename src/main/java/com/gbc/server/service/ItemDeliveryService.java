@@ -46,7 +46,7 @@ public final class ItemDeliveryService {
         if (mat == null) {
             mat = Material.matchMaterial(normalized.toUpperCase(Locale.ROOT));
         }
-        if (mat == null || mat == Material.AIR) {
+        if (mat == null || mat == Material.AIR || mat.name().startsWith("LEGACY_") || !mat.isItem()) {
             return null;
         }
         return mat;
@@ -87,6 +87,12 @@ public final class ItemDeliveryService {
         if (!deliveringPlayers.add(playerId)) {
             return;
         }
+        final Runnable releaseLock = new Runnable() {
+            @Override
+            public void run() {
+                deliveringPlayers.remove(playerId);
+            }
+        };
         scheduler.runAsync(new Runnable() {
             @Override
             public void run() {
@@ -128,7 +134,7 @@ public final class ItemDeliveryService {
                                                     deliveringPlayers.remove(playerId);
                                                 }
                                             }
-                                        });
+                                        }, releaseLock);
                                     } catch (Throwable ex) {
                                         handedOffToAsyncCleanup = false;
                                         throw ex;
@@ -140,7 +146,7 @@ public final class ItemDeliveryService {
                                 }
                             }
                         }
-                    });
+                    }, releaseLock);
                 } catch (SQLException ex) {
                     deliveringPlayers.remove(playerId);
                     logger.log(Level.WARNING, "读取玩家待发货列表失败: " + playerName, ex);
@@ -149,7 +155,7 @@ public final class ItemDeliveryService {
                     logger.log(Level.WARNING, "调度玩家发货任务失败: " + playerName, ex);
                 }
             }
-        });
+        }, releaseLock);
     }
 
     private boolean deliverItemsSync(Player player, Models.PendingDelivery delivery) {
@@ -171,7 +177,13 @@ public final class ItemDeliveryService {
             int maxStack = Math.max(1, material.getMaxStackSize());
             while (remaining > 0) {
                 int part = Math.min(remaining, maxStack);
-                stacks.add(new ItemStack(material, part));
+                try {
+                    stacks.add(new ItemStack(material, part));
+                } catch (IllegalArgumentException ex) {
+                    logger.log(Level.WARNING, "跳过无法构造 ItemStack 的异常材质: " + reward.itemId, ex);
+                    player.sendMessage(ChatColor.RED + "[GBC] 物品 " + reward.itemId + " 无法作为背包物品发放，已保留待领取记录。");
+                    return false;
+                }
                 remaining -= part;
             }
             totalCount += reward.amount;
@@ -179,7 +191,7 @@ public final class ItemDeliveryService {
 
         if (!hasInventorySpace(player, stacks)) {
             player.sendMessage(ChatColor.YELLOW + "[GBC] 背包空间不足，物品（" + delivery.sourceLabel
-                    + "）已安全保留在待领账本中，请清理背包后重新进服领取。");
+                    + "）已安全保留在待领账本中，请清理背包后输入 /gbc claim 或重新进服领取。");
             return false;
         }
 

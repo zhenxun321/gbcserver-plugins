@@ -28,7 +28,7 @@ English: All APIs exchange UTF-8 JSON (64 KiB body limit, `Cache-Control: no-sto
 | --- | --- | --- |
 | `GET /api/status` | 无 | 返回服务器实时快照：名称、版本、MOTD、在线人数/上限、在线玩家列表、当前白名单模式与各模块开关状态（含 `defaultAdminPath`）。 |
 | `GET /api/leaderboard?sort=points\|time` | 无 | 查询 Top 20 积分（`points`，默认）或在线时长（`time`）榜单；未开启排行榜模块时返回 `403`。 |
-| `GET /api/shop/items` | 无 | 返回商品列表与商城开关状态 `enabled`（`true`/`false`）。 |
+| `GET /api/shop/items` | 无 | 返回商品列表与商城开关状态 `enabled`；未开启积分商城模块时返回 `403`。 |
 
 ## 玩家认证与功能接口 / Player Endpoints
 
@@ -36,8 +36,8 @@ English: All APIs exchange UTF-8 JSON (64 KiB body limit, `Cache-Control: no-sto
 | --- | --- | --- |
 | `POST /api/auth/register` | 无 | 玩家自助注册。JSON `{ "username": "Steve", "password": "..." }`（密码 6–72 位）。关闭 `allow-registration` 时返回 `403`；若用户名已存在（含无密码预置白名单）则拒绝返回 `400`。 |
 | `POST /api/auth/login` | 无 | 玩家登录。JSON `{ "username": "Steve", "password": "..." }`。成功后签发 `gbc_player_session` Cookie；在 `web_auth` 模式下同时刷新进服授权窗口（`authorizedUntil`）。封禁或未启用账号返回 `403`，密码错误返回 `401`。 |
-| `POST /api/auth/logout` | 玩家 Cookie | 注销当前玩家会话并清除 `gbc_player_session`。 |
-| `POST /api/auth/password` | 玩家 Cookie | 修改本人密码。JSON `{ "oldPassword": "...", "newPassword": "..." }`。成功后吊销该玩家所有旧会话并为当前请求签发新 Cookie。 |
+| `POST /api/auth/logout` | 玩家 Cookie | 注销当前玩家会话、清除 `gbc_player_session`，并同步撤销已签发的 `web_auth` 进服授权窗口。 |
+| `POST /api/auth/password` | 玩家 Cookie | 修改本人密码。JSON `{ "oldPassword": "...", "newPassword": "..." }`（6–72 字节 UTF-8）。成功后吊销该玩家所有旧会话与旧 `web_auth` 窗口，并为当前请求签发新 Cookie。 |
 | `GET /api/player/me` | 玩家 Cookie | 获取当前登录玩家的完整资料（积分、累计/连签天数、在线时长、白名单状态、授权截止时间戳等）。若账号已被封禁或删除则返回 `401` 并清除 Cookie。 |
 | `POST /api/player/sign` | 玩家 Cookie | 执行每日签到（空请求体）。成功返回本次获得积分与累计数据；未开启签到或今日已签返回 `400`。 |
 | `GET /api/player/sign-history` | 玩家 Cookie | 返回最近 31 条签到日期列表（`dates: ["YYYY-MM-DD", ...]`）。 |
@@ -69,11 +69,12 @@ curl -sS -b player.cookies -X POST 'http://127.0.0.1:8080/api/player/sign'
 | `POST /api/admin/logout` | 管理员 Cookie | 注销当前管理员会话并清除 `gbc_admin_session`。 |
 | `GET /api/admin/config` | 管理员 Cookie | 获取可通过 Web 热更新的 14 项配置快照（见下表）。 |
 | `POST /api/admin/config` | 管理员 Cookie | 提交部分或全量可编辑配置 JSON 补丁，自动规范化并写入 `config.yml` 立即生效。 |
-| `GET /api/admin/users` | 管理员 Cookie | 获取全部玩家账号列表。 |
-| `POST /api/admin/users/action` | 管理员 Cookie | 玩家管理动作。JSON `{ "action": "create\|activate\|unban\|ban\|delete\|points\|password", "username": "..." }`，按需附带 `password`、`amount`、`absolute`。`ban`/`delete`/`password` 会立即吊销目标玩家的所有 Web 会话。 |
+| `GET /api/admin/users?limit=100&offset=0` | 管理员 Cookie | 分页获取玩家账号列表（`limit` 默认 `100`、最大 `500`，返回 `users`、`total`、`limit`、`offset`）。 |
+| `POST /api/admin/users/action` | 管理员 Cookie | 玩家管理动作。JSON `{ "action": "create\|activate\|unban\|ban\|delete\|points\|password", "username": "..." }`，按需附带 `password`、`amount`、`absolute`。`ban`/`delete`/`password` 会立即吊销目标玩家的所有 Web 会话（`password` 同时撤销 `web_auth` 进服窗口）。 |
+| `GET /api/admin/shop` | 管理员 Cookie | 获取全部商品列表与商城开关状态 `enabled`（即使积分商城模块关闭仍可管理）。 |
 | `POST /api/admin/shop` | 管理员 Cookie | 上架商品。JSON `{ "name": "...", "itemId": "minecraft:diamond", "amount": 1, "points": 10, "stock": null, "description": "" }`（`stock` 为 `null` 或留空表示无限库存）。 |
 | `POST /api/admin/shop/delete` | 管理员 Cookie | 下架商品。JSON `{ "id": "<商品记录ID>" }`。 |
-| `GET /api/admin/coupons` | 管理员 Cookie | 获取全部兑换码及包含的奖励物品列表。 |
+| `GET /api/admin/coupons?limit=100&offset=0` | 管理员 Cookie | 分页获取兑换码及包含的奖励物品列表（`limit` 默认 `100`、最大 `300`，返回 `coupons`、`total`、`limit`、`offset`）。 |
 | `POST /api/admin/coupons` | 管理员 Cookie | 创建单品或礼包兑换码。支持 `items: [{"itemId":"...","amount":1}]` 数组或单品 `itemId`+`amount`，可选 `code`（留空自动生成）、`designatedPlayer`、`validDays`（默认 `30`）、`oneTimeUse`（默认 `true`）。 |
 | `POST /api/admin/coupons/delete` | 管理员 Cookie | 删除兑换码。JSON `{ "code": "..." }`。 |
 | `GET /api/admin/materials` | 管理员 Cookie | 获取当前 Minecraft 服务端可用的全部合法物品 ID 列表（`minecraft:...`），供管理后台自动补全使用。 |

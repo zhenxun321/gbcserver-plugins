@@ -88,6 +88,12 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ShopItem'
+        '403':
+          description: 积分商城模块未启用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/auth/register:
     post:
@@ -562,9 +568,27 @@ paths:
   /api/admin/users:
     get:
       tags: [Admin]
-      summary: 获取全部玩家账号列表
+      summary: 分页获取玩家账号列表
       security:
         - AdminCookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: 每页条数（默认 100，范围 1–500）
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 500
+        - name: offset
+          in: query
+          required: false
+          description: 偏移量（默认 0）
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
       responses:
         '200':
           description: 成功返回玩家列表
@@ -572,7 +596,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [success, users]
+                required: [success, users, total, limit, offset]
                 properties:
                   success:
                     type: boolean
@@ -580,6 +604,12 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/UserProfile'
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
         '401':
           description: 未登录管理员账号
           content:
@@ -643,6 +673,34 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /api/admin/shop:
+    get:
+      tags: [Admin]
+      summary: 获取全部积分商城商品列表（不受商城开关限制）
+      security:
+        - AdminCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回商城商品列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, enabled, items]
+                properties:
+                  success:
+                    type: boolean
+                  enabled:
+                    type: boolean
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShopItem'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       tags: [Admin]
       summary: 上架新的积分商城商品
@@ -738,9 +796,27 @@ paths:
   /api/admin/coupons:
     get:
       tags: [Admin]
-      summary: 获取全部兑换码列表
+      summary: 分页获取兑换码列表
       security:
         - AdminCookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: 每页条数（默认 100，范围 1–300）
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 300
+        - name: offset
+          in: query
+          required: false
+          description: 偏移量（默认 0）
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
       responses:
         '200':
           description: 成功返回兑换码列表
@@ -748,7 +824,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [success, coupons]
+                required: [success, coupons, total, limit, offset]
                 properties:
                   success:
                     type: boolean
@@ -756,6 +832,12 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/CouponRecord'
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
         '401':
           description: 未登录管理员账号
           content:

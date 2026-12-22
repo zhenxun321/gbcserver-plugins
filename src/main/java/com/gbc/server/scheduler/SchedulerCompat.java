@@ -68,7 +68,12 @@ public final class SchedulerCompat {
     }
 
     public void runAsync(Runnable task) {
+        runAsync(task, null);
+    }
+
+    public void runAsync(Runnable task, Runnable onRejected) {
         if (!plugin.isEnabled()) {
+            safeRun(onRejected);
             return;
         }
         if (foliaServer) {
@@ -77,10 +82,16 @@ public final class SchedulerCompat {
                 asyncRunNowMethod.invoke(scheduler, plugin, asTaskConsumer(task));
             } catch (Throwable ex) {
                 plugin.getLogger().log(Level.WARNING, "Folia 异步调度执行失败", ex);
+                safeRun(onRejected);
             }
             return;
         }
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, task);
+        try {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, task);
+        } catch (Throwable ex) {
+            plugin.getLogger().log(Level.WARNING, "Bukkit 异步调度执行失败", ex);
+            safeRun(onRejected);
+        }
     }
 
     public void runSync(Runnable task) {
@@ -100,7 +111,12 @@ public final class SchedulerCompat {
     }
 
     public void runPlayerTask(Player player, Runnable task) {
+        runPlayerTask(player, task, null);
+    }
+
+    public void runPlayerTask(Player player, Runnable task, Runnable onRetired) {
         if (!plugin.isEnabled()) {
+            safeRun(onRetired);
             return;
         }
         if (foliaServer) {
@@ -110,13 +126,23 @@ public final class SchedulerCompat {
             }
             try {
                 Object scheduler = getEntitySchedulerMethod.invoke(player);
-                entityRunMethod.invoke(scheduler, plugin, asTaskConsumer(task), null);
+                Object scheduled = entityRunMethod.invoke(scheduler, plugin, asTaskConsumer(task), onRetired);
+                // Folia: 若实体在调度前已注销，EntityScheduler.run 返回 null 且不会回调 retired
+                if (scheduled == null) {
+                    safeRun(onRetired);
+                }
             } catch (Throwable ex) {
                 plugin.getLogger().log(Level.WARNING, "Folia 实体调度执行失败", ex);
+                safeRun(onRetired);
             }
             return;
         }
-        Bukkit.getScheduler().runTask(plugin, task);
+        try {
+            Bukkit.getScheduler().runTask(plugin, task);
+        } catch (Throwable ex) {
+            plugin.getLogger().log(Level.WARNING, "Bukkit 玩家主线程调度执行失败", ex);
+            safeRun(onRetired);
+        }
     }
 
     public void runSyncTimer(Runnable task, long delayTicks, long periodTicks) {
@@ -134,6 +160,17 @@ public final class SchedulerCompat {
             return;
         }
         Bukkit.getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);
+    }
+
+    private static void safeRun(Runnable callback) {
+        if (callback == null) {
+            return;
+        }
+        try {
+            callback.run();
+        } catch (Throwable ignored) {
+            // 清理回调异常不向外扩散
+        }
     }
 
     private static Consumer<Object> asTaskConsumer(final Runnable task) {

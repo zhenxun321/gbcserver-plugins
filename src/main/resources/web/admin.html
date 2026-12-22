@@ -142,9 +142,11 @@
         <div class="row" style="margin-bottom:16px;">
           <div class="field"><label>物品 ID</label><input id="cp-item-id" list="mc-materials" placeholder="minecraft:golden_apple"></div>
           <div class="field"><label>数量</label><input id="cp-amount" type="number" value="1" min="1"></div>
+          <div class="field"><label>额外礼包物品（可选，id*数量 逗号分隔）</label><input id="cp-bundle" placeholder="minecraft:diamond*5, minecraft:emerald*10"></div>
           <div class="field"><label>有效天数</label><input id="cp-days" type="number" value="30" min="1"></div>
           <div class="field"><label>指定玩家（留空不限）</label><input id="cp-player"></div>
           <div class="field"><label>自定义码（留空随机）</label><input id="cp-code"></div>
+          <label class="switch-row" style="align-self:flex-end;margin-bottom:6px;"><input id="cp-onetime" type="checkbox" checked> 一次性（取消则每人限领一次）</label>
           <button class="btn" onclick="createCoupon()">生成兑换码</button>
         </div>
         <div class="table-wrap">
@@ -297,6 +299,7 @@
           <td>${fmtTime(u.onlineTimeMs)}</td>
           <td class="row">
             <button class="btn secondary sm" data-user-action="points" data-user="${esc(u.name)}">改积分</button>
+            <button class="btn secondary sm" data-user-action="password" data-user="${esc(u.name)}">重置密码</button>
             <button class="btn secondary sm" data-user-action="${u.status==='banned'?'unban':'ban'}" data-user="${esc(u.name)}">${u.status==='banned'?'解封':'封禁'}</button>
             <button class="btn danger sm" data-user-action="delete" data-user="${esc(u.name)}">删除</button>
           </td>
@@ -323,8 +326,15 @@
       toast(data.message || '操作完成');
       if (data.success) loadUsers();
     }
+    async function resetUserPassword(username) {
+      const password = prompt('为玩家「' + username + '」设置新密码（6-72字节）：');
+      if (password == null || password === '') return;
+      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action:'password', username, password}) });
+      toast(data.message || '操作完成');
+      if (data.success) loadUsers();
+    }
     async function loadShop() {
-      const data = await api('/api/shop/items');
+      const data = await api('/api/admin/shop');
       document.getElementById('shop-body').innerHTML = (data.items || []).map(it => `
         <tr>
           <td>${esc(it.name)}</td>
@@ -366,13 +376,27 @@
         </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无兑换码</td></tr>';
     }
     async function createCoupon() {
+      const items = [];
+      const firstId = document.getElementById('cp-item-id').value.trim();
+      const firstAmt = parseInt(document.getElementById('cp-amount').value, 10) || 1;
+      if (firstId) items.push({ itemId: firstId, amount: firstAmt });
+      const bundleRaw = document.getElementById('cp-bundle').value.trim();
+      if (bundleRaw) {
+        for (const part of bundleRaw.split(/[,，\n]/)) {
+          const seg = part.trim();
+          if (!seg) continue;
+          const idx = seg.lastIndexOf('*');
+          const iid = idx > 0 ? seg.slice(0, idx).trim() : seg;
+          const amt = idx > 0 ? (parseInt(seg.slice(idx + 1).trim(), 10) || 1) : 1;
+          if (iid) items.push({ itemId: iid, amount: amt });
+        }
+      }
       const payload = {
-        itemId: document.getElementById('cp-item-id').value.trim(),
-        amount: parseInt(document.getElementById('cp-amount').value, 10) || 1,
+        items,
         validDays: parseInt(document.getElementById('cp-days').value, 10) || 30,
         designatedPlayer: document.getElementById('cp-player').value.trim(),
         code: document.getElementById('cp-code').value.trim(),
-        oneTimeUse: true
+        oneTimeUse: document.getElementById('cp-onetime').checked
       };
       const data = await api('/api/admin/coupons', { method:'POST', body: JSON.stringify(payload) });
       toast(data.success ? ('已生成兑换码: ' + data.coupon.code) : (data.message || '生成失败'));
@@ -391,6 +415,8 @@
       const username = btn.dataset.user;
       if (action === 'points') {
         givePoints(username);
+      } else if (action === 'password') {
+        resetUserPassword(username);
       } else if (action === 'delete') {
         if (confirm('确认删除玩家「' + username + '」及其签到/积分记录吗？此操作不可撤销。')) {
           userAction(username, 'delete');

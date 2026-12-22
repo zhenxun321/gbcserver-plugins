@@ -51,6 +51,9 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             case "shop":
                 handleShop(sender);
                 return true;
+            case "claim":
+                handleClaim(sender);
+                return true;
             case "profile":
             case "info":
                 handleProfile(sender);
@@ -205,6 +208,20 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
         });
     }
 
+    private void handleClaim(CommandSender sender) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage("[GBC] 该指令仅限游戏内玩家执行。");
+            return;
+        }
+        Player player = (Player) sender;
+        if (!player.hasPermission("gbc.use")) {
+            player.sendMessage(ChatColor.RED + "[GBC] 权限不足。");
+            return;
+        }
+        player.sendMessage(ChatColor.AQUA + "[GBC] 正在检查并发放你的待领取物品...");
+        plugin.flushPendingForPlayer(player);
+    }
+
     private void handleSetPassword(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
             sender.sendMessage("[GBC] 请使用 /gbc admin webpass <用户名> <密码> 设置管理员网页账号。");
@@ -224,6 +241,18 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             @Override
             public void run() {
                 try {
+                    Models.UserProfile existing = service.getUserByName(player.getName());
+                    if (existing != null && existing.hasPassword && service.getSettings().webEnabled) {
+                        scheduler.runPlayerTask(player, new Runnable() {
+                            @Override
+                            public void run() {
+                                if (player.isOnline()) {
+                                    player.sendMessage(ChatColor.YELLOW + "[GBC] 为避免明文密码写入服务端日志，已设置密码的账号请前往网页端修改密码。");
+                                }
+                            }
+                        });
+                        return;
+                    }
                     service.setPlayerPassword(player.getName(), newPassword);
                     plugin.invalidatePlayerWebSessions(player.getName());
                     scheduler.runPlayerTask(player, new Runnable() {
@@ -266,6 +295,9 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
                 if (args.length != 4) {
                     sender.sendMessage(ChatColor.YELLOW + "用法: /gbc admin webpass <管理员用户名> <至少8位密码>");
                     return;
+                }
+                if (sender instanceof Player) {
+                    sender.sendMessage(ChatColor.YELLOW + "[GBC] 提示：游戏内指令参数会写入服务端日志，建议优先在控制台或网页端管理密码。");
                 }
                 final String adminUser = args[2];
                 final String adminPass = args[3];
@@ -509,7 +541,7 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> base = new ArrayList<>(Arrays.asList("sign", "shop", "profile", "top", "passwd", "help"));
+            List<String> base = new ArrayList<>(Arrays.asList("sign", "shop", "claim", "profile", "top", "passwd", "help"));
             if (sender.hasPermission("gbc.admin")) {
                 base.add("admin");
             }

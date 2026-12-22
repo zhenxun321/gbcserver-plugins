@@ -56,6 +56,12 @@ public final class CouponCommand implements CommandExecutor {
             player.sendMessage(ChatColor.YELLOW + "[GBC] 正在处理上一次兑换，请稍候...");
             return true;
         }
+        final Runnable releaseLock = new Runnable() {
+            @Override
+            public void run() {
+                inFlight.remove(playerId);
+            }
+        };
         scheduler.runAsync(new Runnable() {
             @Override
             public void run() {
@@ -75,19 +81,21 @@ public final class CouponCommand implements CommandExecutor {
                                 player.sendMessage(ChatColor.RED + "[GBC] " + result.message);
                             }
                         }
-                    });
-                } catch (SQLException ex) {
+                    }, releaseLock);
+                } catch (Throwable ex) {
                     inFlight.remove(playerId);
                     logger.log(Level.WARNING, "兑换码核销异常: " + player.getName(), ex);
                     scheduler.runPlayerTask(player, new Runnable() {
                         @Override
                         public void run() {
-                            player.sendMessage(ChatColor.RED + "[GBC] 兑换服务异常，请稍后重试。");
+                            if (player.isOnline()) {
+                                player.sendMessage(ChatColor.RED + "[GBC] 兑换服务异常，请稍后重试。");
+                            }
                         }
                     });
                 }
             }
-        });
+        }, releaseLock);
         return true;
     }
 }
