@@ -1,0 +1,1204 @@
+openapi: 3.1.0
+info:
+  title: GBCServerPlugin Embedded Web API
+  version: 0.1.1
+  description: >-
+    GBCServerPlugin v0.1.1（Gbcserver-Go 轻量便携版）内嵌 Web 服务 HTTP 契约。
+    所有 API 均使用 UTF-8 JSON（单次请求体上限 64 KiB，响应附带 Cache-Control: no-store 与安全头）。
+    玩家会话与管理员会话分别通过独立的 HttpOnly/SameSite=Lax Cookie（gbc_player_session、gbc_admin_session）隔离，
+    在可信 HTTPS 反向代理下自动附加 Secure 标记。所有 POST 接口均执行同源 CSRF 校验（Sec-Fetch-Site / Origin）。
+servers:
+  - url: http://127.0.0.1:8080
+    description: 默认内嵌 Web 监听地址（由 config.yml 的 web.bind-host 与 web.port 配置）
+tags:
+  - name: Public
+    description: 无需登录的公共状态、排行榜与商城查询接口
+  - name: Player
+    description: 玩家认证、资料、签到、商城兑换与兑换码接口
+  - name: Admin
+    description: 管理员初始化、登录、配置热更新、玩家/商品/兑换码与物品库接口
+paths:
+  /api/status:
+    get:
+      tags: [Public]
+      summary: 获取服务器实时状态快照与功能模块开关
+      responses:
+        '200':
+          description: 成功返回服务器快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerSnapshotResponse'
+
+  /api/leaderboard:
+    get:
+      tags: [Public]
+      summary: 获取积分或在线时长排行榜（Top 20）
+      parameters:
+        - name: sort
+          in: query
+          required: false
+          description: 排序维度：points（默认，按积分）或 time（按在线时长）
+          schema:
+            type: string
+            enum: [points, time]
+            default: points
+      responses:
+        '200':
+          description: 成功返回排行榜
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, sort, entries]
+                properties:
+                  success:
+                    type: boolean
+                  sort:
+                    type: string
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LeaderboardEntry'
+        '403':
+          description: 排行榜模块未启用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/shop/items:
+    get:
+      tags: [Public]
+      summary: 获取积分商城商品列表与模块开启状态
+      responses:
+        '200':
+          description: 成功返回商城商品列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, enabled, items]
+                properties:
+                  success:
+                    type: boolean
+                  enabled:
+                    type: boolean
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShopItem'
+
+  /api/auth/register:
+    post:
+      tags: [Player]
+      summary: 玩家网页自助注册
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+      responses:
+        '200':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, user]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: 请求格式错误、参数非法或用户名已存在（含无密码白名单记录）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 服务器未开放网页自助注册或跨站请求被拒
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 触发防爆破频率限制
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/login:
+    post:
+      tags: [Player]
+      summary: 玩家登录并签发玩家会话 Cookie（web_auth 模式下同时刷新进服授权窗口）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+      responses:
+        '200':
+          description: 登录成功，Set-Cookie 写入 gbc_player_session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, user]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: 请求体格式错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 用户名或密码错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 账号已被封禁、未启用或跨站请求被拒
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 登录失败次数过多触发 IP 锁定
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/logout:
+    post:
+      tags: [Player]
+      summary: 注销当前玩家会话
+      security:
+        - PlayerCookieAuth: []
+      responses:
+        '200':
+          description: 注销成功并清除 gbc_player_session Cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleSuccessResponse'
+
+  /api/auth/password:
+    post:
+      tags: [Player]
+      summary: 修改当前玩家网页密码（吊销全部旧会话并签发新 Cookie）
+      security:
+        - PlayerCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [oldPassword, newPassword]
+              properties:
+                oldPassword:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 6
+                  maxLength: 72
+      responses:
+        '200':
+          description: 密码修改成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSuccessResponse'
+        '400':
+          description: 原密码错误或新密码不符合长度要求
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/player/me:
+    get:
+      tags: [Player]
+      summary: 获取当前登录玩家资料
+      security:
+        - PlayerCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回玩家资料
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, user]
+                properties:
+                  success:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: 未登录、账号不存在或已被封禁（同时清除 Cookie）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/player/sign:
+    post:
+      tags: [Player]
+      summary: 执行每日签到
+      security:
+        - PlayerCookieAuth: []
+      responses:
+        '200':
+          description: 签到成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResult'
+        '400':
+          description: 签到模块未开启或今日已签到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResult'
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/player/sign-history:
+    get:
+      tags: [Player]
+      summary: 查询当前玩家最近 31 条签到日期
+      security:
+        - PlayerCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回签到历史日期
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, dates]
+                properties:
+                  success:
+                    type: boolean
+                  dates:
+                    type: array
+                    items:
+                      type: string
+                      example: '2026-12-22'
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/shop/purchase:
+    post:
+      tags: [Player]
+      summary: 兑换积分商城商品（在线立即发货，离线写入待发账本）
+      security:
+        - PlayerCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemId]
+              properties:
+                itemId:
+                  type: string
+                  description: 商品记录 ID（shop_items.id）
+      responses:
+        '200':
+          description: 兑换成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseResponse'
+        '400':
+          description: 商城未开启、商品不存在、库存不足或积分不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseResponse'
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/coupon/redeem:
+    post:
+      tags: [Player]
+      summary: 兑换物品兑换码（在线立即发货，离线写入待发账本）
+      security:
+        - PlayerCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        '200':
+          description: 兑换成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSuccessResponse'
+        '400':
+          description: 兑换码模块未开启、兑换码无效/过期/已使用/非指定玩家或账号被封禁
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/status:
+    get:
+      tags: [Admin]
+      summary: 查询管理员初始化与登录状态
+      responses:
+        '200':
+          description: 成功返回管理员状态
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, configured, authenticated, username, serverName]
+                properties:
+                  success:
+                    type: boolean
+                  configured:
+                    type: boolean
+                  authenticated:
+                    type: boolean
+                  username:
+                    type: string
+                  serverName:
+                    type: string
+
+  /api/admin/setup:
+    post:
+      tags: [Admin]
+      summary: 首次初始化 Web 管理员账号（仅允许无代理头的本机回环直连）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCredentialsRequest'
+      responses:
+        '200':
+          description: 初始化成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSuccessResponse'
+        '400':
+          description: 参数不合法（密码需 8–72 字符）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 已初始化、检测到反向代理配置/代理头或来源非本机回环地址
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/login:
+    post:
+      tags: [Admin]
+      summary: 管理员登录并签发管理员会话 Cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCredentialsRequest'
+      responses:
+        '200':
+          description: 登录成功，Set-Cookie 写入 gbc_admin_session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, username]
+                properties:
+                  success:
+                    type: boolean
+                  username:
+                    type: string
+        '401':
+          description: 管理员账号或密码错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 管理员登录失败次数过多触发 IP 锁定
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/logout:
+    post:
+      tags: [Admin]
+      summary: 注销当前管理员会话
+      security:
+        - AdminCookieAuth: []
+      responses:
+        '200':
+          description: 注销成功并清除 gbc_admin_session Cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleSuccessResponse'
+
+  /api/admin/config:
+    get:
+      tags: [Admin]
+      summary: 读取可通过 Web 热更新的配置快照
+      security:
+        - AdminCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回可编辑配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, config]
+                properties:
+                  success:
+                    type: boolean
+                  config:
+                    $ref: '#/components/schemas/EditableConfig'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Admin]
+      summary: 局部或全量热更新配置并持久化至 config.yml
+      security:
+        - AdminCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditableConfig'
+      responses:
+        '200':
+          description: 配置已保存并立即生效
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, config]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  config:
+                    $ref: '#/components/schemas/EditableConfig'
+        '400':
+          description: 请求体格式错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      summary: 获取全部玩家账号列表
+      security:
+        - AdminCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回玩家列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, users]
+                properties:
+                  success:
+                    type: boolean
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/users/action:
+    post:
+      tags: [Admin]
+      summary: 管理玩家账号（创建、启用/解封、封禁、删除、调整积分、重置密码）
+      security:
+        - AdminCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, username]
+              properties:
+                action:
+                  type: string
+                  enum: [create, activate, unban, ban, delete, points, password]
+                username:
+                  type: string
+                password:
+                  type: string
+                  description: action 为 create（可选）或 password（必填）时使用
+                amount:
+                  type: integer
+                  description: action 为 points 时使用，增量或目标积分值
+                absolute:
+                  type: boolean
+                  default: false
+                  description: action 为 points 时有效，true 为直接设置积分，false 为增减积分
+      responses:
+        '200':
+          description: 操作已生效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSuccessResponse'
+        '400':
+          description: 参数非法或不支持的操作类型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 目标玩家不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/shop:
+    post:
+      tags: [Admin]
+      summary: 上架新的积分商城商品
+      security:
+        - AdminCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, itemId, amount, points]
+              properties:
+                name:
+                  type: string
+                itemId:
+                  type: string
+                  example: minecraft:diamond
+                amount:
+                  type: integer
+                  minimum: 1
+                points:
+                  type: integer
+                  minimum: 0
+                stock:
+                  type: [integer, 'null']
+                  minimum: 0
+                  description: null 或省略表示无限库存
+                description:
+                  type: string
+      responses:
+        '200':
+          description: 商品上架成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, item]
+                properties:
+                  success:
+                    type: boolean
+                  item:
+                    $ref: '#/components/schemas/ShopItem'
+        '400':
+          description: 参数非法或服务端无法识别 itemId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/shop/delete:
+    post:
+      tags: [Admin]
+      summary: 下架指定积分商城商品
+      security:
+        - AdminCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: string
+      responses:
+        '200':
+          description: 已下架商品
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSuccessResponse'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 商品不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/coupons:
+    get:
+      tags: [Admin]
+      summary: 获取全部兑换码列表
+      security:
+        - AdminCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回兑换码列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, coupons]
+                properties:
+                  success:
+                    type: boolean
+                  coupons:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CouponRecord'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Admin]
+      summary: 生成单品或礼包兑换码
+      security:
+        - AdminCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  description: 可选自定义兑换码，留空自动生成
+                designatedPlayer:
+                  type: string
+                  description: 可选指定领取玩家名
+                validDays:
+                  type: integer
+                  default: 30
+                  minimum: 1
+                oneTimeUse:
+                  type: boolean
+                  default: true
+                items:
+                  type: array
+                  description: 多物品礼包数组（提供时优先于单品 itemId/amount）
+                  items:
+                    $ref: '#/components/schemas/CouponReward'
+                itemId:
+                  type: string
+                  description: 单品模式下的 Minecraft 物品 ID
+                amount:
+                  type: integer
+                  default: 1
+                  minimum: 1
+      responses:
+        '200':
+          description: 兑换码创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, coupon]
+                properties:
+                  success:
+                    type: boolean
+                  coupon:
+                    $ref: '#/components/schemas/CouponRecord'
+        '400':
+          description: 参数非法、物品 ID 无效或兑换码已存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/coupons/delete:
+    post:
+      tags: [Admin]
+      summary: 删除指定兑换码
+      security:
+        - AdminCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        '200':
+          description: 已删除兑换码
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSuccessResponse'
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 兑换码不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/materials:
+    get:
+      tags: [Admin]
+      summary: 获取当前服务端可用的全部 Minecraft 物品 ID 列表
+      security:
+        - AdminCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回物品 ID 数组
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, items]
+                properties:
+                  success:
+                    type: boolean
+                  items:
+                    type: array
+                    items:
+                      type: string
+                      example: minecraft:diamond
+        '401':
+          description: 未登录管理员账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    PlayerCookieAuth:
+      type: apiKey
+      in: cookie
+      name: gbc_player_session
+      description: 玩家登录会话 Cookie（HttpOnly, SameSite=Lax）
+    AdminCookieAuth:
+      type: apiKey
+      in: cookie
+      name: gbc_admin_session
+      description: 管理员登录会话 Cookie（HttpOnly, SameSite=Lax）
+
+  schemas:
+    SimpleSuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    MessageSuccessResponse:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          const: false
+        message:
+          type: string
+
+    CredentialsRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 16
+          pattern: '^[A-Za-z0-9_]{3,16}$'
+          description: 玩家用户名（3–16 位字母、数字或下划线）
+        password:
+          type: string
+          minLength: 6
+          maxLength: 72
+
+    AdminCredentialsRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          description: 管理员用户名（3–32 位）
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+
+    ServerSnapshotResponse:
+      type: object
+      required:
+        - success
+        - serverName
+        - version
+        - motd
+        - onlinePlayers
+        - maxPlayers
+        - players
+        - whitelistMode
+        - shopEnabled
+        - signInEnabled
+        - couponEnabled
+        - leaderboardEnabled
+        - allowRegistration
+        - defaultAdminPath
+      properties:
+        success:
+          type: boolean
+        serverName:
+          type: string
+        version:
+          type: string
+        motd:
+          type: string
+        onlinePlayers:
+          type: integer
+        maxPlayers:
+          type: integer
+        players:
+          type: array
+          items:
+            type: string
+        whitelistMode:
+          type: string
+          enum: [web_auth, static, off]
+        shopEnabled:
+          type: boolean
+        signInEnabled:
+          type: boolean
+        couponEnabled:
+          type: boolean
+        leaderboardEnabled:
+          type: boolean
+        allowRegistration:
+          type: boolean
+        defaultAdminPath:
+          type: boolean
+          description: 当前管理路径是否为默认 /admin（自定义路径时为 false，前台隐藏入口）
+
+    UserProfile:
+      type: object
+      required:
+        - id
+        - name
+        - uuid
+        - status
+        - joinDate
+        - onlineTimeMs
+        - lastLogin
+        - authorizedUntil
+        - totalDays
+        - consecutiveDays
+        - lastSign
+        - points
+        - hasPassword
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        uuid:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, banned]
+        joinDate:
+          type: string
+        onlineTimeMs:
+          type: integer
+          format: int64
+        lastLogin:
+          type: string
+        authorizedUntil:
+          type: integer
+          format: int64
+          description: web_auth 模式下授权截止毫秒时间戳（0 表示未授权）
+        totalDays:
+          type: integer
+        consecutiveDays:
+          type: integer
+        lastSign:
+          type: string
+        points:
+          type: integer
+        hasPassword:
+          type: boolean
+
+    ShopItem:
+      type: object
+      required: [id, name, itemId, amount, points, stock, description, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        itemId:
+          type: string
+        amount:
+          type: integer
+        points:
+          type: integer
+        stock:
+          type: [integer, 'null']
+        description:
+          type: string
+        createdAt:
+          type: string
+
+    CouponReward:
+      type: object
+      required: [itemId, amount]
+      properties:
+        itemId:
+          type: string
+          example: minecraft:diamond
+        amount:
+          type: integer
+          minimum: 1
+
+    CouponRecord:
+      type: object
+      required: [code, type, designatedPlayer, expiresAt, oneTimeUse, used, createdAt, items]
+      properties:
+        code:
+          type: string
+        type:
+          type: string
+          enum: [item, bundle]
+        designatedPlayer:
+          type: string
+        expiresAt:
+          type: string
+        oneTimeUse:
+          type: boolean
+        used:
+          type: boolean
+        createdAt:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponReward'
+
+    SignInResult:
+      type: object
+      required: [success, message, pointsEarned, totalPoints, totalDays, consecutiveDays, signDate]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        pointsEarned:
+          type: integer
+        totalPoints:
+          type: integer
+        totalDays:
+          type: integer
+        consecutiveDays:
+          type: integer
+        signDate:
+          type: string
+
+    PurchaseResponse:
+      type: object
+      required: [success, message, remainingPoints]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        remainingPoints:
+          type: integer
+
+    LeaderboardEntry:
+      type: object
+      required: [rank, name, points, totalDays, onlineTimeMs]
+      properties:
+        rank:
+          type: integer
+        name:
+          type: string
+        points:
+          type: integer
+        totalDays:
+          type: integer
+        onlineTimeMs:
+          type: integer
+          format: int64
+
+    EditableConfig:
+      type: object
+      properties:
+        serverName:
+          type: string
+        whitelistMode:
+          type: string
+          enum: [web_auth, static, off]
+        webAuthWindowMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+        autoCreateUserOnJoin:
+          type: boolean
+        signInEnabled:
+          type: boolean
+        signTimezoneOffsetHours:
+          type: integer
+          minimum: -12
+          maximum: 14
+        signBasePoints:
+          type: integer
+          minimum: 0
+        signStreakBonusPerDay:
+          type: integer
+          minimum: 0
+        signMaxStreakBonus:
+          type: integer
+          minimum: 0
+        shopEnabled:
+          type: boolean
+        maxItemAmount:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        couponEnabled:
+          type: boolean
+        leaderboardEnabled:
+          type: boolean
+        allowRegistration:
+          type: boolean
