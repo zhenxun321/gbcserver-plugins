@@ -14,7 +14,7 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 - **按需热开关的扩展模块（默认关闭）**：每日签到与连签积分、积分商城（网页 + 游戏内箱子 GUI）、物品兑换码（单品/礼包、支持指定玩家与一次性核销）、积分/在线时长排行榜，均可在 `/admin` 一键启停并立即写入 `config.yml` 生效，无需重启服务器
 - **离线安全发货与满包保护**：网页兑换商品或兑换码时自动写入 SQLite 离线待发账本，玩家在线立即发放到背包，离线则下次进服自动补发；背包空间不足时安全留存账本并提醒玩家
 - **安全与并发加固**：bcrypt 密码哈希、独立隔离的 HttpOnly/SameSite Cookie 会话、同源 CSRF 与 CSP 防护、按 IP 防爆破锁定、反代头防抢注初始化、线程安全状态快照与发货防重入锁
-- **全衍生端与 Folia 兼容**：基于 Spigot `1.13.2` API 与 Java 8 字节码构建，兼容 Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.13+`）与 Java 8 / 11 / 17 / 21
+- **全衍生端与 Folia / Geyser 兼容**：基于 Spigot `1.13.2` API 与 Java 8 字节码构建，兼容 Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.13+`）、Java 8 / 11 / 17 / 21、Geyser/Floodgate 基岩版前缀与子路径反向代理
 
 ## 与 Gbcserver-Go 如何选型
 

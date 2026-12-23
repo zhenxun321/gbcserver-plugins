@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GBC 管理员控制台</title>
-  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
     <div class="row">
       <span class="muted" id="admin-name"></span>
       <button class="btn secondary sm hidden" id="admin-logout" onclick="adminLogout()">退出</button>
-      <a class="muted" href="/">返回玩家门户</a>
+      <a class="muted" id="portal-link" href="./">返回玩家门户</a>
     </div>
   </header>
 
@@ -60,6 +60,13 @@
             <tbody id="users-body"></tbody>
           </table>
         </div>
+        <div class="pager" id="users-pager">
+          <span class="muted" id="users-page-info">第 1 / 1 页（共 0 条）</span>
+          <div class="row">
+            <button class="btn secondary sm" id="users-prev-btn" onclick="changeUsersPage(-1)" disabled>上一页</button>
+            <button class="btn secondary sm" id="users-next-btn" onclick="changeUsersPage(1)" disabled>下一页</button>
+          </div>
+        </div>
       </div>
 
       <div class="card hidden" id="tab-config">
@@ -77,6 +84,7 @@
             </select>
           </div>
           <div class="field"><label>网页授权有效期（分钟）</label><input id="cfg-auth-mins" type="number" min="1" max="1440"></div>
+          <div class="field"><label>基岩版前缀（Floodgate，留空关闭）</label><input id="cfg-floodgate-prefix" maxlength="8" placeholder="如 . 或 *"></div>
         </div>
 
         <div class="grid" style="margin: 12px 0;">
@@ -114,6 +122,16 @@
           <div class="field"><label>单次最大发货数</label><input id="cfg-max-amt" type="number" min="1"></div>
         </div>
         <button class="btn" onclick="saveConfig()">保存配置并立即生效</button>
+
+        <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--border);">
+          <h3>修改管理员登录密码</h3>
+          <p class="muted" style="margin-top:-6px;margin-bottom:12px;">密码长度需在 8–72 字节（UTF-8）之间，修改成功后将自动吊销其他管理端会话。</p>
+          <div class="row">
+            <div class="field"><label>原密码</label><input id="adm-old-pass" type="password" autocomplete="current-password"></div>
+            <div class="field"><label>新密码 (8-72字节)</label><input id="adm-new-pass" type="password" autocomplete="new-password"></div>
+          </div>
+          <button class="btn secondary" onclick="changeAdminPassword()">更新管理员密码</button>
+        </div>
       </div>
 
       <div class="card hidden" id="tab-shop">
@@ -155,6 +173,13 @@
             <tbody id="coupons-body"></tbody>
           </table>
         </div>
+        <div class="pager" id="coupons-pager">
+          <span class="muted" id="coupons-page-info">第 1 / 1 页（共 0 条）</span>
+          <div class="row">
+            <button class="btn secondary sm" id="coupons-prev-btn" onclick="changeCouponsPage(-1)" disabled>上一页</button>
+            <button class="btn secondary sm" id="coupons-next-btn" onclick="changeCouponsPage(1)" disabled>下一页</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -163,6 +188,30 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    const BASE = location.pathname.endsWith('/') ? '../' : './';
+    document.getElementById('portal-link').setAttribute('href', BASE);
+    const ADMIN_PAGE_SIZE = 50;
+    let usersOffset = 0;
+    let couponsOffset = 0;
+
+    function renderPager(kind, offset, total) {
+      const totalPages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
+      const page = Math.min(totalPages, Math.floor(offset / ADMIN_PAGE_SIZE) + 1);
+      const infoEl = document.getElementById(kind + '-page-info');
+      const prevBtn = document.getElementById(kind + '-prev-btn');
+      const nextBtn = document.getElementById(kind + '-next-btn');
+      if (infoEl) infoEl.textContent = '第 ' + page + ' / ' + totalPages + ' 页（共 ' + total + ' 条）';
+      if (prevBtn) prevBtn.disabled = offset <= 0;
+      if (nextBtn) nextBtn.disabled = offset + ADMIN_PAGE_SIZE >= total;
+    }
+    function changeUsersPage(delta) {
+      usersOffset = Math.max(0, usersOffset + delta * ADMIN_PAGE_SIZE);
+      loadUsers();
+    }
+    function changeCouponsPage(delta) {
+      couponsOffset = Math.max(0, couponsOffset + delta * ADMIN_PAGE_SIZE);
+      loadCoupons();
+    }
     function toast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -204,7 +253,7 @@
       if (name === 'coupons') { loadConfig(); loadCoupons(); }
     }
     async function checkStatus() {
-      const data = await api('/api/admin/status');
+      const data = await api(BASE + 'api/admin/status');
       document.getElementById('admin-title').textContent = (data.serverName || 'GBC') + ' - 管理端';
       document.getElementById('setup-card').classList.toggle('hidden', data.configured);
       document.getElementById('login-card').classList.toggle('hidden', !data.configured || data.authenticated);
@@ -220,39 +269,40 @@
     async function doSetup() {
       const username = document.getElementById('setup-user').value.trim();
       const password = document.getElementById('setup-pass').value;
-      const data = await api('/api/admin/setup', { method:'POST', body: JSON.stringify({username, password}) });
+      const data = await api(BASE + 'api/admin/setup', { method:'POST', body: JSON.stringify({username, password}) });
       toast(data.message || '操作完成');
       if (data.success) checkStatus();
     }
     async function doAdminLogin() {
       const username = document.getElementById('adm-user').value.trim();
       const password = document.getElementById('adm-pass').value;
-      const data = await api('/api/admin/login', { method:'POST', body: JSON.stringify({username, password}) });
+      const data = await api(BASE + 'api/admin/login', { method:'POST', body: JSON.stringify({username, password}) });
       toast(data.message || (data.success ? '登录成功' : '登录失败'));
       if (data.success) checkStatus();
     }
     async function adminLogout() {
-      await api('/api/admin/logout', { method:'POST' });
+      await api(BASE + 'api/admin/logout', { method:'POST' });
       checkStatus();
     }
     async function loadConfig() {
-      const data = await api('/api/admin/config');
+      const data = await api(BASE + 'api/admin/config');
       if (!data.success || !data.config) return;
       const c = data.config;
       document.getElementById('cfg-server-name').value = c.serverName || '';
       document.getElementById('cfg-wl-mode').value = c.whitelistMode || 'web_auth';
       document.getElementById('cfg-auth-mins').value = c.webAuthWindowMinutes || 30;
+      document.getElementById('cfg-floodgate-prefix').value = c.floodgatePrefix || '';
       document.getElementById('cfg-signin').checked = !!c.signInEnabled;
       document.getElementById('cfg-shop').checked = !!c.shopEnabled;
       document.getElementById('cfg-coupon').checked = !!c.couponEnabled;
       document.getElementById('cfg-leaderboard').checked = !!c.leaderboardEnabled;
       document.getElementById('cfg-allow-reg').checked = !!c.allowRegistration;
       document.getElementById('cfg-auto-create').checked = !!c.autoCreateUserOnJoin;
-      document.getElementById('cfg-base-pts').value = c.signBasePoints ?? 10;
-      document.getElementById('cfg-streak-pts').value = c.signStreakBonusPerDay ?? 2;
-      document.getElementById('cfg-max-streak').value = c.signMaxStreakBonus ?? 20;
-      document.getElementById('cfg-tz').value = c.signTimezoneOffsetHours ?? 8;
-      document.getElementById('cfg-max-amt').value = c.maxItemAmount ?? 2304;
+      document.getElementById('cfg-base-pts').value = c.signBasePoints != null ? c.signBasePoints : 10;
+      document.getElementById('cfg-streak-pts').value = c.signStreakBonusPerDay != null ? c.signStreakBonusPerDay : 2;
+      document.getElementById('cfg-max-streak').value = c.signMaxStreakBonus != null ? c.signMaxStreakBonus : 20;
+      document.getElementById('cfg-tz').value = c.signTimezoneOffsetHours != null ? c.signTimezoneOffsetHours : 8;
+      document.getElementById('cfg-max-amt').value = c.maxItemAmount != null ? c.maxItemAmount : 2304;
 
       const sb = document.getElementById('shop-state-badge');
       sb.textContent = c.shopEnabled ? '已启用' : '未启用（可在「功能与配置」开启）';
@@ -266,6 +316,7 @@
         serverName: document.getElementById('cfg-server-name').value.trim(),
         whitelistMode: document.getElementById('cfg-wl-mode').value,
         webAuthWindowMinutes: parseIntOr(document.getElementById('cfg-auth-mins').value, 30),
+        floodgatePrefix: document.getElementById('cfg-floodgate-prefix').value.trim(),
         signInEnabled: document.getElementById('cfg-signin').checked,
         shopEnabled: document.getElementById('cfg-shop').checked,
         couponEnabled: document.getElementById('cfg-coupon').checked,
@@ -278,18 +329,38 @@
         signTimezoneOffsetHours: parseIntOr(document.getElementById('cfg-tz').value, 8),
         maxItemAmount: parseIntOr(document.getElementById('cfg-max-amt').value, 2304)
       };
-      const data = await api('/api/admin/config', { method:'POST', body: JSON.stringify(payload) });
+      const data = await api(BASE + 'api/admin/config', { method:'POST', body: JSON.stringify(payload) });
       toast(data.message || (data.success ? '配置已保存' : '保存失败'));
       if (data.success) loadConfig();
     }
+    async function changeAdminPassword() {
+      const oldPassword = document.getElementById('adm-old-pass').value;
+      const newPassword = document.getElementById('adm-new-pass').value;
+      if (!oldPassword || !newPassword) {
+        return toast('请输入原密码和新密码');
+      }
+      const data = await api(BASE + 'api/admin/password', { method:'POST', body: JSON.stringify({oldPassword, newPassword}) });
+      toast(data.message || (data.success ? '管理员密码修改成功' : '修改失败'));
+      if (data.success) {
+        document.getElementById('adm-old-pass').value = '';
+        document.getElementById('adm-new-pass').value = '';
+      }
+    }
     async function loadMaterials() {
-      const data = await api('/api/admin/materials');
+      const data = await api(BASE + 'api/admin/materials');
       if (data.success && data.items) {
         document.getElementById('mc-materials').innerHTML = data.items.map(m => `<option value="${esc(m)}"></option>`).join('');
       }
     }
     async function loadUsers() {
-      const data = await api('/api/admin/users');
+      const data = await api(BASE + 'api/admin/users?limit=' + ADMIN_PAGE_SIZE + '&offset=' + usersOffset);
+      if (!data.success) return;
+      const total = typeof data.total === 'number' ? data.total : (data.users || []).length;
+      if (usersOffset > 0 && usersOffset >= total) {
+        usersOffset = Math.max(0, Math.floor((total - 1) / ADMIN_PAGE_SIZE) * ADMIN_PAGE_SIZE);
+        return loadUsers();
+      }
+      renderPager('users', usersOffset, total);
       document.getElementById('users-body').innerHTML = (data.users || []).map(u => `
         <tr>
           <td>${esc(u.name)}</td>
@@ -308,12 +379,12 @@
     async function createUser() {
       const username = document.getElementById('new-user-name').value.trim();
       const password = document.getElementById('new-user-pass').value;
-      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action:'create', username, password}) });
+      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action:'create', username, password}) });
       toast(data.message || '操作完成');
       if (data.success) { document.getElementById('new-user-name').value = ''; document.getElementById('new-user-pass').value = ''; loadUsers(); }
     }
     async function userAction(username, action) {
-      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action, username}) });
+      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action, username}) });
       toast(data.message || '操作完成');
       if (data.success) loadUsers();
     }
@@ -322,19 +393,19 @@
       if (raw == null || raw.trim() === '') return;
       const amount = parseInt(raw, 10);
       if (isNaN(amount)) return toast('请输入整数');
-      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action:'points', username, amount, absolute:false}) });
+      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action:'points', username, amount, absolute:false}) });
       toast(data.message || '操作完成');
       if (data.success) loadUsers();
     }
     async function resetUserPassword(username) {
       const password = prompt('为玩家「' + username + '」设置新密码（6-72字节）：');
       if (password == null || password === '') return;
-      const data = await api('/api/admin/users/action', { method:'POST', body: JSON.stringify({action:'password', username, password}) });
+      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action:'password', username, password}) });
       toast(data.message || '操作完成');
       if (data.success) loadUsers();
     }
     async function loadShop() {
-      const data = await api('/api/admin/shop');
+      const data = await api(BASE + 'api/admin/shop');
       document.getElementById('shop-body').innerHTML = (data.items || []).map(it => `
         <tr>
           <td>${esc(it.name)}</td>
@@ -354,17 +425,24 @@
         stock: document.getElementById('shop-stock').value.trim(),
         description: document.getElementById('shop-desc').value.trim()
       };
-      const data = await api('/api/admin/shop', { method:'POST', body: JSON.stringify(payload) });
+      const data = await api(BASE + 'api/admin/shop', { method:'POST', body: JSON.stringify(payload) });
       toast(data.message || (data.success ? '上架成功' : '上架失败'));
       if (data.success) loadShop();
     }
     async function deleteShop(id) {
-      const data = await api('/api/admin/shop/delete', { method:'POST', body: JSON.stringify({id}) });
+      const data = await api(BASE + 'api/admin/shop/delete', { method:'POST', body: JSON.stringify({id}) });
       toast(data.message || '操作完成');
       if (data.success) loadShop();
     }
     async function loadCoupons() {
-      const data = await api('/api/admin/coupons');
+      const data = await api(BASE + 'api/admin/coupons?limit=' + ADMIN_PAGE_SIZE + '&offset=' + couponsOffset);
+      if (!data.success) return;
+      const total = typeof data.total === 'number' ? data.total : (data.coupons || []).length;
+      if (couponsOffset > 0 && couponsOffset >= total) {
+        couponsOffset = Math.max(0, Math.floor((total - 1) / ADMIN_PAGE_SIZE) * ADMIN_PAGE_SIZE);
+        return loadCoupons();
+      }
+      renderPager('coupons', couponsOffset, total);
       document.getElementById('coupons-body').innerHTML = (data.coupons || []).map(c => `
         <tr>
           <td><code>${esc(c.code)}</code></td>
@@ -398,13 +476,13 @@
         code: document.getElementById('cp-code').value.trim(),
         oneTimeUse: document.getElementById('cp-onetime').checked
       };
-      const data = await api('/api/admin/coupons', { method:'POST', body: JSON.stringify(payload) });
+      const data = await api(BASE + 'api/admin/coupons', { method:'POST', body: JSON.stringify(payload) });
       toast(data.success ? ('已生成兑换码: ' + data.coupon.code) : (data.message || '生成失败'));
       if (data.success) loadCoupons();
     }
     async function deleteCoupon(code) {
       if (!confirm('确认删除兑换码「' + code + '」吗？此操作不可撤销。')) return;
-      const data = await api('/api/admin/coupons/delete', { method:'POST', body: JSON.stringify({code}) });
+      const data = await api(BASE + 'api/admin/coupons/delete', { method:'POST', body: JSON.stringify({code}) });
       toast(data.message || '操作完成');
       if (data.success) loadCoupons();
     }

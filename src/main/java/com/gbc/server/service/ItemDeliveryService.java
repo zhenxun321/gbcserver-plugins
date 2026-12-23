@@ -59,7 +59,14 @@ public final class ItemDeliveryService {
                 continue;
             }
             if (m.isItem()) {
-                items.add("minecraft:" + m.name().toLowerCase(Locale.ROOT));
+                String id;
+                try {
+                    org.bukkit.NamespacedKey key = m.getKey();
+                    id = key != null ? key.toString() : ("minecraft:" + m.name().toLowerCase(Locale.ROOT));
+                } catch (Throwable ignored) {
+                    id = "minecraft:" + m.name().toLowerCase(Locale.ROOT);
+                }
+                items.add(id);
             }
         }
         return items;

@@ -1,5 +1,6 @@
 package com.gbc.server.listener;
 
+import com.gbc.server.config.PluginSettings;
 import com.gbc.server.model.Models;
 import com.gbc.server.scheduler.SchedulerCompat;
 import com.gbc.server.service.GbcService;
@@ -52,6 +53,9 @@ public final class PlayerEventListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onAsyncPreLogin(AsyncPlayerPreLoginEvent event) {
+        if (service.getSettings().whitelistMode == PluginSettings.WhitelistMode.OFF) {
+            return;
+        }
         if (!event.isAsynchronous()) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, "白名单服务暂不可用，请稍后重试。");
             return;

@@ -222,7 +222,7 @@ public final class EmbeddedWebServer {
                 sendStaticResource(ex, "/web/admin.html", "text/html; charset=utf-8");
                 return;
             }
-            if ("/app.css".equals(path)) {
+            if ("/app.css".equals(path) || path.endsWith("/app.css")) {
                 sendStaticResource(ex, "/web/app.css", "text/css; charset=utf-8");
                 return;
             }
@@ -318,6 +318,10 @@ public final class EmbeddedWebServer {
             }
             if ("/api/admin/config".equals(path) && "POST".equals(method)) {
                 handleAdminUpdateConfig(ex);
+                return;
+            }
+            if ("/api/admin/password".equals(path) && "POST".equals(method)) {
+                handleAdminPasswordChange(ex, adminUser);
                 return;
             }
             if ("/api/admin/users".equals(path) && "GET".equals(method)) {
@@ -712,6 +716,36 @@ public final class EmbeddedWebServer {
         res.put("message", "配置已保存到 config.yml 并立即生效");
         res.put("config", updated.toEditableJson());
         sendJson(ex, 200, res);
+    }
+
+    private void handleAdminPasswordChange(HttpExchange ex, String adminUser) throws IOException, SQLException {
+        JSONObject body = readJsonBody(ex);
+        if (body == null) {
+            sendJson(ex, 400, errorJson("请求体格式错误"));
+            return;
+        }
+        String oldPass = body.optString("oldPassword", "");
+        String newPass = body.optString("newPassword", "");
+        try {
+            boolean ok = service.changeAdminPassword(adminUser, oldPass, newPass);
+            if (!ok) {
+                sendJson(ex, 400, errorJson("原密码不正确"));
+                return;
+            }
+            // 修改管理员密码后吊销所有旧管理会话，并为当前会话签发新令牌
+            invalidateAllAdminSessions();
+            String nextToken = PasswordUtil.randomToken(32);
+            long ttlMs = service.getSettings().webAdminSessionMs;
+            putSessionBounded(adminSessions, nextToken, new SessionInfo(adminUser, System.currentTimeMillis() + ttlMs));
+            setSessionCookie(ex, ADMIN_COOKIE, nextToken, (int) (ttlMs / 1000L));
+
+            JSONObject res = new JSONObject();
+            res.put("success", true);
+            res.put("message", "管理员密码修改成功");
+            sendJson(ex, 200, res);
+        } catch (IllegalArgumentException ex2) {
+            sendJson(ex, 400, errorJson(ex2.getMessage()));
+        }
     }
 
     private static int parseQueryInt(Map<String, String> q, String key, int def, int min, int max) {

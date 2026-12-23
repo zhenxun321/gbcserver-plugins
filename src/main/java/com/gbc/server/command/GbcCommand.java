@@ -141,11 +141,24 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             @Override
             public void run() {
                 try {
-                    final Models.UserProfile user = service.ensurePlayerExists(player.getName(), player.getUniqueId());
+                    final Models.UserProfile user = service.getUserByName(player.getName());
                     scheduler.runPlayerTask(player, new Runnable() {
                         @Override
                         public void run() {
+                            if (!player.isOnline()) {
+                                return;
+                            }
                             player.sendMessage(ChatColor.AQUA + "===== GBC 玩家资料 =====");
+                            if (user == null) {
+                                player.sendMessage(ChatColor.GRAY + "玩家: " + ChatColor.WHITE + player.getName()
+                                        + ChatColor.GRAY + " (未建档)");
+                                player.sendMessage(ChatColor.GRAY + "积分: " + ChatColor.GOLD + "0"
+                                        + ChatColor.GRAY + " | 累计签到: " + ChatColor.GREEN + "0 天"
+                                        + ChatColor.GRAY + " (连续 0 天)");
+                                player.sendMessage(ChatColor.GRAY + "在线时长: " + ChatColor.WHITE + formatDuration(0L));
+                                player.sendMessage(ChatColor.GRAY + "网页密码: " + ChatColor.YELLOW + "未设置（可用 /gbc passwd <密码> 设置）");
+                                return;
+                            }
                             player.sendMessage(ChatColor.GRAY + "玩家: " + ChatColor.WHITE + user.name
                                     + ChatColor.GRAY + " (" + user.status + ")");
                             player.sendMessage(ChatColor.GRAY + "积分: " + ChatColor.GOLD + user.points
@@ -288,8 +301,18 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
         String action = args[1].toLowerCase(Locale.ROOT);
         switch (action) {
             case "reload":
-                plugin.reloadPluginConfig();
-                sender.sendMessage(ChatColor.GREEN + "[GBC] 配置已热重载。");
+                scheduler.runAsync(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            plugin.reloadPluginConfig();
+                            reply(sender, ChatColor.GREEN + "[GBC] 配置已热重载（注：database.filename 与 playtime.flush-interval-seconds 需重启服务器生效）。");
+                        } catch (Throwable ex) {
+                            plugin.getLogger().log(Level.WARNING, "重载配置失败", ex);
+                            reply(sender, ChatColor.RED + "[GBC] 重载配置失败，请检查服务端日志。");
+                        }
+                    }
+                });
                 return;
             case "webpass":
                 if (args.length != 4) {
@@ -512,9 +535,10 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.AQUA + "===== GBCServerPlugin 指令帮助 =====");
         sender.sendMessage(ChatColor.YELLOW + "/gbc sign" + ChatColor.GRAY + " - 每日签到领取积分");
         sender.sendMessage(ChatColor.YELLOW + "/gbc shop" + ChatColor.GRAY + " - 打开游戏内积分商城");
+        sender.sendMessage(ChatColor.YELLOW + "/gbc claim" + ChatColor.GRAY + " - 主动领取暂存的待发物品");
         sender.sendMessage(ChatColor.YELLOW + "/gbc profile" + ChatColor.GRAY + " - 查看个人积分、签到与在线时长");
         sender.sendMessage(ChatColor.YELLOW + "/gbc top [points|time]" + ChatColor.GRAY + " - 查看积分/在线时长排行榜");
-        sender.sendMessage(ChatColor.YELLOW + "/gbc passwd <密码>" + ChatColor.GRAY + " - 设置内嵌 Web 门户登录密码");
+        sender.sendMessage(ChatColor.YELLOW + "/gbc passwd <密码>" + ChatColor.GRAY + " - 首次设置内嵌 Web 门户登录密码");
         sender.sendMessage(ChatColor.YELLOW + "/coupon <兑换码>" + ChatColor.GRAY + " - 兑换物品礼包");
         if (sender.hasPermission("gbc.admin")) {
             sender.sendMessage(ChatColor.GOLD + "/gbc admin" + ChatColor.GRAY + " - 查看管理员指令");

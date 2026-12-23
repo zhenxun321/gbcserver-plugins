@@ -61,7 +61,12 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         this.deliveryService = new ItemDeliveryService(gbcService, scheduler, getLogger());
         this.playerListener = new PlayerEventListener(gbcService, deliveryService, scheduler, getLogger());
         this.shopGuiManager = new ShopGuiManager(gbcService, deliveryService, scheduler, getLogger());
-        this.webServer = new EmbeddedWebServer(gbcService, this, getLogger());
+        try {
+            this.webServer = new EmbeddedWebServer(gbcService, this, getLogger());
+        } catch (LinkageError ex) {
+            this.webServer = null;
+            getLogger().log(Level.WARNING, "当前 Java 运行时缺少 jdk.httpserver 模块，内嵌 Web 服务已自动降级禁用，游戏内指令与数据库功能仍可正常使用。", ex);
+        }
 
         getServer().getPluginManager().registerEvents(playerListener, this);
         getServer().getPluginManager().registerEvents(shopGuiManager, this);
@@ -164,6 +169,9 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
             webServer.start();
         } catch (IOException ex) {
             getLogger().log(Level.SEVERE, "启动内嵌 Web 服务失败（请检查端口 " + s.webPort + " 是否被占用）", ex);
+        } catch (LinkageError ex) {
+            this.webServer = null;
+            getLogger().log(Level.WARNING, "当前 Java 运行时缺少 jdk.httpserver 模块，内嵌 Web 服务已自动降级禁用，游戏内指令与数据库功能仍可正常使用。", ex);
         }
     }
 

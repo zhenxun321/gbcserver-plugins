@@ -14,7 +14,7 @@ GBCServerPlugin bundles whitelist authorization, a player Web portal, an adminis
 - **Opt-in Modules with Live Toggles (disabled by default)**: Daily check-ins with streak bonuses, points shop (Web + in-game chest GUI), item/bundle coupons (with optional player binding and one-time redemption), and points/playtime leaderboards—toggleable live from `/admin` and persisted to `config.yml` without restarting
 - **Offline Delivery & Full-Inventory Safety**: Web shop purchases and coupon redemptions are recorded in a SQLite pending-delivery ledger, delivered immediately when online or automatically upon next join, and safely retained if the player's inventory is full
 - **Hardened Security & Concurrency**: bcrypt password hashing, isolated HttpOnly/SameSite Cookie sessions, same-origin CSRF and CSP headers, per-IP brute-force lockout, reverse-proxy anti-hijack setup guard, thread-safe status snapshots, and re-entrancy-safe delivery locking
-- **Broad Server & Folia Compatibility**: Built against Spigot `1.13.2` API and Java 8 bytecode; compatible with Bukkit, Spigot, Paper, Purpur, Leaves, and **Folia** (`1.13+`) on Java 8 / 11 / 17 / 21
+- **Broad Server, Folia & Geyser Compatibility**: Built against Spigot `1.13.2` API and Java 8 bytecode; compatible with Bukkit, Spigot, Paper, Purpur, Leaves, and **Folia** (`1.13+`) on Java 8 / 11 / 17 / 21, with optional Geyser/Floodgate Bedrock prefix and subpath reverse-proxy support
 
 ## Choosing Between GBCServerPlugin and Gbcserver-Go
 

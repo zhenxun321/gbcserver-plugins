@@ -4,6 +4,7 @@ import com.gbc.server.config.PluginSettings;
 import com.gbc.server.model.Models;
 import com.gbc.server.service.GbcService;
 import com.gbc.server.service.ItemDeliveryService;
+import com.gbc.server.service.PasswordUtil;
 import com.gbc.server.storage.DatabaseManager;
 import com.gbc.server.web.EmbeddedWebServer;
 import org.bukkit.Material;
@@ -651,6 +652,215 @@ public class GbcServiceTest {
             assertTrue(service.getUserByName("PlayerA").authorizedUntil > 0L);
             assertEquals(200, httpRaw("POST", base + "/api/auth/logout", "{}", lastACookie).status);
             assertEquals(0L, service.getUserByName("PlayerA").authorizedUntil);
+        } finally {
+            web.stop();
+        }
+    }
+
+    @Test
+    public void testAdminWebPasswordChangeAndReadOnlyProfileLookup() throws Exception {
+        // 只读查询不存在的玩家不应隐式建档
+        assertNull(service.getUserByName("GhostPlayer"));
+        assertEquals(0, service.countUsers());
+
+        int port;
+        try (ServerSocket ss = new ServerSocket(0)) {
+            port = ss.getLocalPort();
+        }
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("web.enabled", true);
+        yaml.set("web.bind-host", "127.0.0.1");
+        yaml.set("web.port", port);
+        service.updateSettings(PluginSettings.fromConfig(yaml));
+        service.setAdminAccount("adminPwd", "OldAdminPass1");
+
+        // service 层校验：过短密码抛出异常，旧密码错误返回 false
+        try {
+            service.changeAdminPassword("adminPwd", "OldAdminPass1", "short7");
+            fail("少于 8 位的管理员新密码应被拒绝");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("8-72"));
+        }
+        assertFalse(service.changeAdminPassword("adminPwd", "WrongOldPass", "NewAdminPass2"));
+
+        EmbeddedWebServer web = new EmbeddedWebServer(service, new EmbeddedWebServer.ServerBridge() {
+            @Override
+            public Models.ServerSnapshot captureServerSnapshot() {
+                PluginSettings s = service.getSettings();
+                return new Models.ServerSnapshot("TestMC", "1.21", "Test", 0, 20,
+                        Collections.<String>emptyList(), s.whitelistMode.name().toLowerCase(),
+                        s.shopEnabled, s.signInEnabled, s.couponEnabled, s.leaderboardEnabled,
+                        s.webAllowRegistration, "/admin".equals(s.webAdminPath));
+            }
+
+            @Override
+            public List<String> listServerMaterials() {
+                return Collections.singletonList("minecraft:diamond");
+            }
+
+            @Override
+            public boolean isValidMaterial(String itemId) {
+                return ItemDeliveryService.resolveMaterial(itemId) != null;
+            }
+
+            @Override
+            public void triggerDeliveryIfOnline(String playerName) {
+            }
+
+            @Override
+            public PluginSettings updateConfigFromWeb(JSONObject patch) {
+                return service.getSettings();
+            }
+        }, Logger.getLogger("gbc-test-admin-pwd"));
+
+        web.start();
+        try {
+            String base = "http://127.0.0.1:" + port;
+            // 未登录访问返回 401
+            assertEquals(401, httpRaw("POST", base + "/api/admin/password",
+                    "{\"oldPassword\":\"OldAdminPass1\",\"newPassword\":\"NewAdminPass2\"}", null).status);
+
+            // 登录两个管理员会话，修改密码后旧会话均失效，新签发会话可用
+            HttpResp sess1 = httpRaw("POST", base + "/api/admin/login",
+                    "{\"username\":\"adminPwd\",\"password\":\"OldAdminPass1\"}", null);
+            HttpResp sess2 = httpRaw("POST", base + "/api/admin/login",
+                    "{\"username\":\"adminPwd\",\"password\":\"OldAdminPass1\"}", null);
+            assertEquals(200, sess1.status);
+            assertEquals(200, sess2.status);
+
+            // 原密码错误返回 400
+            assertEquals(400, httpRaw("POST", base + "/api/admin/password",
+                    "{\"oldPassword\":\"BadOldPass\",\"newPassword\":\"NewAdminPass2\"}", sess1.cookie).status);
+
+            // 修改成功返回 200 并签发新 Cookie
+            HttpResp changed = httpRaw("POST", base + "/api/admin/password",
+                    "{\"oldPassword\":\"OldAdminPass1\",\"newPassword\":\"NewAdminPass2\"}", sess1.cookie);
+            assertEquals(200, changed.status);
+            assertNotNull(changed.cookie);
+
+            // 旧会话均被吊销，新会话有效
+            assertEquals(401, httpRaw("GET", base + "/api/admin/config", null, sess1.cookie).status);
+            assertEquals(401, httpRaw("GET", base + "/api/admin/config", null, sess2.cookie).status);
+            assertEquals(200, httpRaw("GET", base + "/api/admin/config", null, changed.cookie).status);
+
+            // 旧密码无法登录，新密码可以登录
+            assertEquals(401, httpRaw("POST", base + "/api/admin/login",
+                    "{\"username\":\"adminPwd\",\"password\":\"OldAdminPass1\"}", null).status);
+            assertEquals(200, httpRaw("POST", base + "/api/admin/login",
+                    "{\"username\":\"adminPwd\",\"password\":\"NewAdminPass2\"}", null).status);
+        } finally {
+            web.stop();
+        }
+    }
+
+    @Test
+    public void testFloodgateUsernameCompatibilityAndConfigPatch() throws Exception {
+        // 默认未配置前缀时仅允许标准 Java 用户名
+        assertTrue(PasswordUtil.isValidMinecraftUsername("Steve_01"));
+        assertFalse(PasswordUtil.isValidMinecraftUsername(".BedrockUser"));
+        assertFalse(PasswordUtil.isValidMinecraftUsername(".Alex Steve"));
+
+        // 配置 "." 前缀后，同时兼容标准 Java 玩家与基岩版玩家（含空格）
+        assertTrue(PasswordUtil.isValidMinecraftUsername("Steve_01", "."));
+        assertTrue(PasswordUtil.isValidMinecraftUsername(".BedrockUser", "."));
+        assertTrue(PasswordUtil.isValidMinecraftUsername(".Alex Steve", "."));
+        assertFalse(PasswordUtil.isValidMinecraftUsername(".A", "."));
+        assertFalse(PasswordUtil.isValidMinecraftUsername(". BadLead", "."));
+        assertFalse(PasswordUtil.isValidMinecraftUsername("*WrongPrefix", "."));
+
+        // 配置热更新补丁与非法字符过滤
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("signin.enabled", true);
+        PluginSettings patched = PluginSettings.applyWebPatch(cfg, new JSONObject().put("floodgatePrefix", "."));
+        assertEquals(".", patched.floodgatePrefix);
+        assertEquals(".", patched.toEditableJson().getString("floodgatePrefix"));
+
+        PluginSettings sanitized = PluginSettings.applyWebPatch(cfg, new JSONObject().put("floodgatePrefix", "bad prefix"));
+        assertEquals("", sanitized.floodgatePrefix);
+
+        // 启用 "." 前缀后，基岩版玩家可正常注册、加入白名单与签到
+        service.updateSettings(patched);
+        Models.UserProfile bedrock = service.registerPlayer(".BedrockUser", "pass1234", "active");
+        assertNotNull(bedrock);
+        assertEquals(".BedrockUser", bedrock.name);
+
+        assertTrue(service.updateUserStatus(".Alex Steve", "active"));
+        Models.SignInResult signRes = service.signIn(".Alex Steve");
+        assertTrue(signRes.success);
+        assertEquals(10, signRes.pointsEarned);
+    }
+
+    @Test
+    public void testSubpathAssetCompatibilityAndMaterialIds() throws Exception {
+        List<String> itemIds = ItemDeliveryService.listServerItemIds();
+        assertTrue(itemIds.contains("minecraft:diamond"));
+        assertFalse(itemIds.contains("minecraft:air"));
+        for (String id : itemIds) {
+            assertFalse("不应包含 LEGACY 材质: " + id, id.toUpperCase().contains("LEGACY_"));
+        }
+
+        int port;
+        try (ServerSocket ss = new ServerSocket(0)) {
+            port = ss.getLocalPort();
+        }
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("web.enabled", true);
+        cfg.set("web.bind-host", "127.0.0.1");
+        cfg.set("web.port", port);
+        cfg.set("web.admin-path", "/secret-panel");
+        service.updateSettings(PluginSettings.fromConfig(cfg));
+
+        EmbeddedWebServer web = new EmbeddedWebServer(service, new EmbeddedWebServer.ServerBridge() {
+            @Override
+            public Models.ServerSnapshot captureServerSnapshot() {
+                PluginSettings s = service.getSettings();
+                return new Models.ServerSnapshot("TestMC", "1.21", "Test", 0, 20,
+                        Collections.<String>emptyList(), s.whitelistMode.name().toLowerCase(),
+                        s.shopEnabled, s.signInEnabled, s.couponEnabled, s.leaderboardEnabled,
+                        s.webAllowRegistration, "/admin".equals(s.webAdminPath));
+            }
+
+            @Override
+            public List<String> listServerMaterials() {
+                return ItemDeliveryService.listServerItemIds();
+            }
+
+            @Override
+            public boolean isValidMaterial(String itemId) {
+                return ItemDeliveryService.resolveMaterial(itemId) != null;
+            }
+
+            @Override
+            public void triggerDeliveryIfOnline(String playerName) {
+            }
+
+            @Override
+            public PluginSettings updateConfigFromWeb(JSONObject patch) {
+                PluginSettings next = PluginSettings.applyWebPatch(cfg, patch);
+                service.updateSettings(next);
+                return next;
+            }
+        }, Logger.getLogger("test-compat"));
+
+        web.start();
+        try {
+            String base = "http://127.0.0.1:" + port;
+            assertEquals(200, httpRaw("GET", base + "/app.css", null, null).status);
+            assertEquals(200, httpRaw("GET", base + "/secret-panel/app.css", null, null).status);
+
+            HttpResp indexResp = httpRaw("GET", base + "/", null, null);
+            assertEquals(200, indexResp.status);
+            assertTrue(indexResp.body.contains("href=\"app.css\""));
+            assertTrue(indexResp.body.contains("href=\"admin\""));
+            assertTrue(indexResp.body.contains("api('api/status')"));
+            assertFalse(indexResp.body.contains("api('/api/"));
+
+            HttpResp adminResp = httpRaw("GET", base + "/secret-panel/", null, null);
+            assertEquals(200, adminResp.status);
+            assertTrue(adminResp.body.contains("href=\"app.css\""));
+            assertTrue(adminResp.body.contains("const BASE ="));
+            assertFalse(adminResp.body.contains("api('/api/"));
+            assertFalse(adminResp.body.contains("??"));
         } finally {
             web.stop();
         }

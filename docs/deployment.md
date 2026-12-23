@@ -51,6 +51,7 @@ English: Runtime files reside in `plugins/GBCServerPlugin/` (`config.yml` and SQ
 | `whitelist.mode` | string | `"web_auth"` | `web_auth`（网页授权进服）/ `static`（静态白名单）/ `off`（关闭） | 是 |
 | `whitelist.web-auth-window-minutes` | int | `30` | `1–1440`，`web_auth` 模式下网页登录后可进服有效时长（分钟） | 是 |
 | `whitelist.auto-create-user-on-join` | bool | `false` | `whitelist.mode: off` 时新玩家首次进服是否自动建档 | 是 |
+| `whitelist.floodgate-prefix` | string | `""` | Geyser / Floodgate 基岩版玩家前缀（留空仅允许标准 Java 用户名；如 `.` 或 `*`，最长 8 字符） | 是 |
 | `signin.enabled` | bool | `false` | 每日签到模块开关 | 是 |
 | `signin.timezone-offset-hours` | int | `8` | `-12` 至 `14`，签到日界线时区偏移（东八区为 `8`，UTC 为 `0`） | 是 |
 | `signin.base-points` | int | `10` | `>= 0`，每日基础签到积分 | 是 |
@@ -119,7 +120,7 @@ English: Keep `web.bind-host: "127.0.0.1"` and set `web.trust-proxy-headers: tru
 
 | 权限节点 | 默认持有者 | 说明 |
 | --- | --- | --- |
-| `gbc.use` | 所有玩家（`true`） | 允许使用 `/gbc sign`、`/gbc shop`、`/gbc profile`、`/gbc top`、`/gbc passwd` |
+| `gbc.use` | 所有玩家（`true`） | 允许使用 `/gbc sign`、`/gbc shop`、`/gbc claim`、`/gbc profile`、`/gbc top`、`/gbc passwd` |
 | `gbc.coupon` | 所有玩家（`true`） | 允许使用 `/coupon <兑换码>` |
 | `gbc.admin` | OP / 控制台（`op`） | 允许使用所有 `/gbc admin ...` 管理指令 |
 
@@ -136,6 +137,6 @@ English: Stop the server before backing up or migrating `plugins/GBCServerPlugin
 
 - **网页端无法访问**：检查控制台启动日志中是否输出 `GBC 内嵌 Web 服务已启动`，确认 `web.enabled: true` 且端口未被占用；远程直连时核查 `web.bind-host: "0.0.0.0"` 与服务器防火墙/安全组规则。
 - **忘记管理员密码**：在服务端控制台执行 `/gbc admin webpass <用户名> <新密码>` 立即重置，同时自动吊销所有旧的管理员会话。
-- **玩家网页购买或兑换后未收到物品**：玩家离线时物品会写入 `pending_deliveries` 表，下次进服自动发放；若玩家在线但背包已满，插件会在发送前检测可用空位并安全保留待领记录，清理背包后重新登录即可领取。
+- **玩家网页购买或兑换后未收到物品**：玩家离线时物品会写入 `pending_deliveries` 表，下次进服自动发放；若玩家在线但背包已满，插件会在发送前检测可用空位并安全保留待领记录，清理背包后执行 `/gbc claim` 或重新登录即可领取。
 - **反代后网页提交报 403 跨站请求被拒**：确认反代正确转发了 `Host` / `X-Forwarded-Host`，并在 `config.yml` 中将 `web.trust-proxy-headers` 设为 `true`。
 - **Folia 服务端兼容**：插件已声明 `folia-supported: true`，通过 `SchedulerCompat` 自动调度至 Folia 的 `GlobalRegionScheduler`、`AsyncScheduler` 与 `EntityScheduler`。

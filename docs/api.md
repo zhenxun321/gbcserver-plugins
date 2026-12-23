@@ -10,7 +10,7 @@ English: This document describes all HTTP endpoints exposed by `GBCServerPlugin`
 - **静态页面路由**：
   - `GET /`、`GET /index.html`、`GET /login.html`：玩家 Web 门户页面
   - `GET <web.admin-path>` 与 `GET <web.admin-path>/`（默认 `/admin`）：管理员控制台页面
-  - `GET /app.css`：公共样式表
+  - `GET /app.css`（及 `GET */app.css`）：公共样式表（支持子路径反代与末尾斜杠访问）
 - **数据格式**：全部 API 请求体与响应体均为 UTF-8 JSON（`Content-Type: application/json`），单次请求体大小上限为 **64 KiB**。所有 API 响应均附带 `Cache-Control: no-store`。
 - **会话认证（独立 Cookie 隔离）**：
   - 玩家会话使用 `gbc_player_session`（`HttpOnly; SameSite=Lax`，在可信 HTTPS 反代下自动附加 `Secure`）。
@@ -67,7 +67,8 @@ curl -sS -b player.cookies -X POST 'http://127.0.0.1:8080/api/player/sign'
 | `POST /api/admin/setup` | 本机未初始化直连 | 首次初始化管理员账号。JSON `{ "username": "admin", "password": "..." }`（密码 8–72 位）。仅允许无代理头的本机回环请求，且 `trust-proxy-headers` 为 `true` 时直接返回 `403`。 |
 | `POST /api/admin/login` | 无 | 管理员登录。JSON `{ "username": "admin", "password": "..." }`。成功后签发 `gbc_admin_session` Cookie。 |
 | `POST /api/admin/logout` | 管理员 Cookie | 注销当前管理员会话并清除 `gbc_admin_session`。 |
-| `GET /api/admin/config` | 管理员 Cookie | 获取可通过 Web 热更新的 14 项配置快照（见下表）。 |
+| `POST /api/admin/password` | 管理员 Cookie | 修改当前登录管理员密码。JSON `{ "oldPassword": "...", "newPassword": "..." }`（8–72 字节 UTF-8）。成功后吊销全部旧管理会话并签发新 Cookie。 |
+| `GET /api/admin/config` | 管理员 Cookie | 获取可通过 Web 热更新的 15 项配置快照（见下表）。 |
 | `POST /api/admin/config` | 管理员 Cookie | 提交部分或全量可编辑配置 JSON 补丁，自动规范化并写入 `config.yml` 立即生效。 |
 | `GET /api/admin/users?limit=100&offset=0` | 管理员 Cookie | 分页获取玩家账号列表（`limit` 默认 `100`、最大 `500`，返回 `users`、`total`、`limit`、`offset`）。 |
 | `POST /api/admin/users/action` | 管理员 Cookie | 玩家管理动作。JSON `{ "action": "create\|activate\|unban\|ban\|delete\|points\|password", "username": "..." }`，按需附带 `password`、`amount`、`absolute`。`ban`/`delete`/`password` 会立即吊销目标玩家的所有 Web 会话（`password` 同时撤销 `web_auth` 进服窗口）。 |
@@ -83,7 +84,7 @@ curl -sS -b player.cookies -X POST 'http://127.0.0.1:8080/api/player/sign'
 
 `GET /api/admin/config` 返回且 `POST /api/admin/config` 接受的字段如下：
 
-`serverName`、`whitelistMode`（`web_auth`/`static`/`off`）、`webAuthWindowMinutes`（`1–1440`）、`autoCreateUserOnJoin`、`signInEnabled`、`signTimezoneOffsetHours`（`-12` 至 `14`）、`signBasePoints`、`signStreakBonusPerDay`、`signMaxStreakBonus`、`shopEnabled`、`maxItemAmount`（`1–100000`）、`couponEnabled`、`leaderboardEnabled`、`allowRegistration`。
+`serverName`、`whitelistMode`（`web_auth`/`static`/`off`）、`webAuthWindowMinutes`（`1–1440`）、`autoCreateUserOnJoin`、`floodgatePrefix`（最长 8 字符）、`signInEnabled`、`signTimezoneOffsetHours`（`-12` 至 `14`）、`signBasePoints`、`signStreakBonusPerDay`、`signMaxStreakBonus`、`shopEnabled`、`maxItemAmount`（`1–100000`）、`couponEnabled`、`leaderboardEnabled`、`allowRegistration`。
 
 ### 管理员操作示例 / Admin API Example
 

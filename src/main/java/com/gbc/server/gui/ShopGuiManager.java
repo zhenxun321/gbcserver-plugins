@@ -62,14 +62,15 @@ public final class ShopGuiManager implements Listener {
             public void run() {
                 try {
                     final List<Models.ShopItem> items = service.listShopItems();
-                    final Models.UserProfile user = service.ensurePlayerExists(player.getName(), player.getUniqueId());
+                    final Models.UserProfile user = service.getUserByName(player.getName());
+                    final int playerPoints = user != null ? user.points : 0;
                     scheduler.runPlayerTask(player, new Runnable() {
                         @Override
                         public void run() {
                             if (!player.isOnline()) {
                                 return;
                             }
-                            renderAndOpen(player, items, user.points, requestedPage);
+                            renderAndOpen(player, items, playerPoints, requestedPage);
                         }
                     });
                 } catch (SQLException ex) {

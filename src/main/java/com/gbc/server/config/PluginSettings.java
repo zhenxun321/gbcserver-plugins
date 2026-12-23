@@ -36,6 +36,7 @@ public final class PluginSettings {
     public final WhitelistMode whitelistMode;
     public final long webAuthWindowMs;
     public final boolean autoCreateUserOnJoin;
+    public final String floodgatePrefix;
 
     public final boolean signInEnabled;
     public final int signTimezoneOffsetHours;
@@ -67,6 +68,7 @@ public final class PluginSettings {
             WhitelistMode whitelistMode,
             long webAuthWindowMs,
             boolean autoCreateUserOnJoin,
+            String floodgatePrefix,
             boolean signInEnabled,
             int signTimezoneOffsetHours,
             int signBasePoints,
@@ -93,6 +95,7 @@ public final class PluginSettings {
         this.whitelistMode = whitelistMode;
         this.webAuthWindowMs = webAuthWindowMs;
         this.autoCreateUserOnJoin = autoCreateUserOnJoin;
+        this.floodgatePrefix = floodgatePrefix;
         this.signInEnabled = signInEnabled;
         this.signTimezoneOffsetHours = signTimezoneOffsetHours;
         this.signBasePoints = signBasePoints;
@@ -122,6 +125,7 @@ public final class PluginSettings {
         WhitelistMode whitelistMode = WhitelistMode.parse(config.getString("whitelist.mode", "web_auth"));
         long authMinutes = clampLong(config.getLong("whitelist.web-auth-window-minutes", 30L), 1L, 1440L);
         boolean autoCreate = config.getBoolean("whitelist.auto-create-user-on-join", false);
+        String floodgatePrefix = sanitizeFloodgatePrefix(config.getString("whitelist.floodgate-prefix", ""));
 
         boolean signInEnabled = config.getBoolean("signin.enabled", false);
         int tzOffset = clampInt(config.getInt("signin.timezone-offset-hours", 8), -12, 14);
@@ -153,6 +157,7 @@ public final class PluginSettings {
                 whitelistMode,
                 authMinutes * 60_000L,
                 autoCreate,
+                floodgatePrefix,
                 signInEnabled,
                 tzOffset,
                 basePoints,
@@ -183,6 +188,7 @@ public final class PluginSettings {
                 WhitelistMode.OFF,
                 30L * 60_000L,
                 true,
+                "",
                 true,
                 8,
                 10,
@@ -215,6 +221,7 @@ public final class PluginSettings {
         obj.put("whitelistMode", whitelistMode.name().toLowerCase(Locale.ROOT));
         obj.put("webAuthWindowMinutes", webAuthWindowMs / 60_000L);
         obj.put("autoCreateUserOnJoin", autoCreateUserOnJoin);
+        obj.put("floodgatePrefix", floodgatePrefix);
         obj.put("signInEnabled", signInEnabled);
         obj.put("signTimezoneOffsetHours", signTimezoneOffsetHours);
         obj.put("signBasePoints", signBasePoints);
@@ -245,6 +252,9 @@ public final class PluginSettings {
         }
         if (patch.has("autoCreateUserOnJoin")) {
             config.set("whitelist.auto-create-user-on-join", patch.optBoolean("autoCreateUserOnJoin", false));
+        }
+        if (patch.has("floodgatePrefix")) {
+            config.set("whitelist.floodgate-prefix", sanitizeFloodgatePrefix(patch.optString("floodgatePrefix", "")));
         }
         if (patch.has("signInEnabled")) {
             config.set("signin.enabled", patch.optBoolean("signInEnabled", false));
@@ -277,6 +287,26 @@ public final class PluginSettings {
             config.set("web.allow-registration", patch.optBoolean("allowRegistration", true));
         }
         return fromConfig(config);
+    }
+
+    private static String sanitizeFloodgatePrefix(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        if (trimmed.length() > 8) {
+            trimmed = trimmed.substring(0, 8);
+        }
+        for (int i = 0; i < trimmed.length(); i++) {
+            char ch = trimmed.charAt(i);
+            if (Character.isWhitespace(ch) || Character.isISOControl(ch)) {
+                return "";
+            }
+        }
+        return trimmed;
     }
 
     private static String safeString(String value, String fallback) {

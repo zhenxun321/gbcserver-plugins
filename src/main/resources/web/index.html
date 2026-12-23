@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GBC 玩家门户</title>
-  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
     <div class="row">
       <span class="muted" id="nav-user"></span>
       <button class="btn secondary sm hidden" id="logout-btn" onclick="logout()">退出登录</button>
-      <a class="muted" id="admin-link" href="/admin">管理端</a>
+      <a class="muted" id="admin-link" href="admin">管理端</a>
     </div>
   </header>
 
@@ -42,7 +42,7 @@
           <div class="field"><label>密码</label><input id="login-pass" type="password" autocomplete="current-password"></div>
         </div>
         <button class="btn" onclick="doLogin()">登录并获取进服白名单授权</button>
-        <p class="muted" style="margin-top:8px;">提示：游戏内也可运行 <code>/gbc passwd &lt;密码&gt;</code> 设置或重置网页密码。</p>
+        <p class="muted" style="margin-top:8px;">提示：尚未设置密码的账号可在游戏内运行 <code>/gbc passwd &lt;密码&gt;</code> 首次设置；已设密码请在此登录后修改。</p>
       </div>
       <div id="register-box" class="hidden">
         <div class="row">
@@ -69,6 +69,7 @@
           <div class="muted">累计签到 / 连续签到</div>
           <div class="stat-value" id="stat-days">0 / 0 天</div>
           <div style="margin-top:10px;"><button class="btn sm" onclick="doSign()">每日签到</button></div>
+          <div class="history-chips" id="sign-history"></div>
         </div>
         <div class="card">
           <div class="muted">累计在线时长</div>
@@ -200,7 +201,7 @@
       }
     }
     async function loadStatus() {
-      const data = await api('/api/status');
+      const data = await api('api/status');
       if (!data.success) return;
       siteFeatures = {
         whitelistMode: data.whitelistMode || 'web_auth',
@@ -223,7 +224,7 @@
       applyFeatureVisibility();
     }
     async function loadMe() {
-      const data = await api('/api/player/me');
+      const data = await api('api/player/me');
       if (!data.success) {
         document.getElementById('auth-card').classList.remove('hidden');
         document.getElementById('portal-section').classList.add('hidden');
@@ -245,32 +246,47 @@
         ? '白名单授权有效至 ' + new Date(u.authorizedUntil).toLocaleTimeString()
         : '重新登录可刷新白名单进服授权';
       applyFeatureVisibility();
+      if (siteFeatures.signInEnabled) {
+        loadSignHistory();
+      } else {
+        document.getElementById('sign-history').innerHTML = '';
+      }
+    }
+    async function loadSignHistory() {
+      const box = document.getElementById('sign-history');
+      const data = await api('api/player/sign-history');
+      if (!data.success || !Array.isArray(data.dates) || !data.dates.length) {
+        box.innerHTML = '<span class="muted">近期暂无签到记录</span>';
+        return;
+      }
+      const recent = data.dates.slice(0, 7);
+      box.innerHTML = '<span class="muted">近期签到:</span>' + recent.map(d => `<span class="badge">${esc(d)}</span>`).join('');
     }
     async function doLogin() {
       const username = document.getElementById('login-user').value.trim();
       const password = document.getElementById('login-pass').value;
-      const data = await api('/api/auth/login', { method:'POST', body: JSON.stringify({username, password}) });
+      const data = await api('api/auth/login', { method:'POST', body: JSON.stringify({username, password}) });
       toast(data.message || (data.success ? '登录成功' : '登录失败'));
       if (data.success) loadMe();
     }
     async function doRegister() {
       const username = document.getElementById('reg-user').value.trim();
       const password = document.getElementById('reg-pass').value;
-      const data = await api('/api/auth/register', { method:'POST', body: JSON.stringify({username, password}) });
+      const data = await api('api/auth/register', { method:'POST', body: JSON.stringify({username, password}) });
       toast(data.message || '操作完成');
       if (data.success) switchAuth('login');
     }
     async function logout() {
-      await api('/api/auth/logout', { method:'POST' });
+      await api('api/auth/logout', { method:'POST' });
       loadMe();
     }
     async function doSign() {
-      const data = await api('/api/player/sign', { method:'POST' });
+      const data = await api('api/player/sign', { method:'POST' });
       toast(data.message || '操作完成');
       if (data.success) loadMe();
     }
     async function loadShop() {
-      const data = await api('/api/shop/items');
+      const data = await api('api/shop/items');
       const box = document.getElementById('shop-list');
       if (!data.success || !data.items.length) {
         box.innerHTML = '<div class="muted">暂无上架商品</div>';
@@ -292,18 +308,18 @@
       if (btn) buyItem(btn.dataset.buyId);
     });
     async function buyItem(itemId) {
-      const data = await api('/api/shop/purchase', { method:'POST', body: JSON.stringify({itemId}) });
+      const data = await api('api/shop/purchase', { method:'POST', body: JSON.stringify({itemId}) });
       toast(data.message || '操作完成');
       if (data.success) { loadMe(); loadShop(); }
     }
     async function redeemCoupon() {
       const code = document.getElementById('coupon-code').value.trim();
-      const data = await api('/api/coupon/redeem', { method:'POST', body: JSON.stringify({code}) });
+      const data = await api('api/coupon/redeem', { method:'POST', body: JSON.stringify({code}) });
       toast(data.message || '操作完成');
       if (data.success) document.getElementById('coupon-code').value = '';
     }
     async function loadLeaderboard(sort) {
-      const data = await api('/api/leaderboard?sort=' + encodeURIComponent(sort));
+      const data = await api('api/leaderboard?sort=' + encodeURIComponent(sort));
       const tbody = document.getElementById('lb-body');
       tbody.innerHTML = (data.entries || []).map(e => `
         <tr>
@@ -317,7 +333,7 @@
     async function changePassword() {
       const oldPassword = document.getElementById('old-pass').value;
       const newPassword = document.getElementById('new-pass').value;
-      const data = await api('/api/auth/password', { method:'POST', body: JSON.stringify({oldPassword, newPassword}) });
+      const data = await api('api/auth/password', { method:'POST', body: JSON.stringify({oldPassword, newPassword}) });
       toast(data.message || '操作完成');
       if (data.success) {
         document.getElementById('old-pass').value = '';

@@ -150,3 +150,39 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
 }
 .stat-value { font-size: 26px; font-weight: 700; margin-top: 4px; }
 .hidden { display: none !important; }
+.switch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.switch-row input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.pager .row { gap: 6px; }
+.history-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.history-chips .badge {
+  font-weight: 500;
+  font-size: 11px;
+}
+button.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

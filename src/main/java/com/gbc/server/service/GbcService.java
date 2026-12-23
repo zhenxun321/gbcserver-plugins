@@ -95,7 +95,11 @@ public final class GbcService {
     }
 
     public Models.UserProfile registerPlayer(final String username, final String rawPassword, final String status) throws SQLException {
-        if (!PasswordUtil.isValidMinecraftUsername(username)) {
+        String floodgatePrefix = getSettings().floodgatePrefix;
+        if (!PasswordUtil.isValidMinecraftUsername(username, floodgatePrefix)) {
+            if (floodgatePrefix != null && !floodgatePrefix.isEmpty()) {
+                throw new IllegalArgumentException("用户名必须为 3-16 位字母、数字或下划线，或以 \"" + floodgatePrefix + "\" 开头的基岩版用户名（3-32 位）");
+            }
             throw new IllegalArgumentException("用户名必须为 3-16 位字母、数字或下划线");
         }
         PasswordUtil.validatePasswordLength(rawPassword, 6, "密码");
@@ -395,7 +399,7 @@ public final class GbcService {
             public Boolean execute(Connection conn) throws SQLException {
                 Models.UserProfile existing = findUserByNameKeyTx(conn, nameKey);
                 if (existing == null) {
-                    if ("active".equals(safeStatus) && PasswordUtil.isValidMinecraftUsername(username)) {
+                    if ("active".equals(safeStatus) && PasswordUtil.isValidMinecraftUsername(username, getSettings().floodgatePrefix)) {
                         long id = insertUserTx(conn, username.trim(), nameKey,
                                 PasswordUtil.offlineUuid(username.trim()), "", "active",
                                 ISO_INSTANT.format(Instant.ofEpochMilli(now)), now);
@@ -472,7 +476,7 @@ public final class GbcService {
             public Models.SignInResult execute(Connection conn) throws SQLException {
                 Models.UserProfile user = findUserByNameKeyTx(conn, nameKey);
                 if (user == null) {
-                    if (!PasswordUtil.isValidMinecraftUsername(username)) {
+                    if (!PasswordUtil.isValidMinecraftUsername(username, settings.floodgatePrefix)) {
                         return new Models.SignInResult(false, "玩家账户不存在。", 0, 0, 0, 0, todayStr);
                     }
                     long id = insertUserTx(conn, username.trim(), nameKey,
@@ -1080,6 +1084,45 @@ public final class GbcService {
             }
         });
         return PasswordUtil.verifyPassword(rawPassword, hash);
+    }
+
+    public boolean changeAdminPassword(final String username, final String oldPassword, final String newPassword) throws SQLException {
+        PasswordUtil.validatePasswordLength(newPassword, 8, "管理员新密码");
+        final String cleanUser = username == null ? "" : username.trim();
+        final String currentHash = db.withConnection(new DatabaseManager.SqlCallback<String>() {
+            @Override
+            public String execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT password_hash FROM admin_users WHERE username = ?")) {
+                    ps.setString(1, cleanUser);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            return rs.getString(1);
+                        }
+                    }
+                }
+                return null;
+            }
+        });
+        // 在 dbLock 之外执行旧密码 BCrypt 校验与新密码哈希
+        if (!PasswordUtil.verifyPassword(oldPassword, currentHash) || currentHash == null) {
+            return false;
+        }
+        final String nextHash = PasswordUtil.hashPassword(newPassword);
+        final long now = System.currentTimeMillis();
+        return db.inTransaction(new DatabaseManager.SqlCallback<Boolean>() {
+            @Override
+            public Boolean execute(Connection conn) throws SQLException {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE admin_users SET password_hash = ?, updated_at = ? WHERE username = ? AND password_hash = ?")) {
+                    ps.setString(1, nextHash);
+                    ps.setLong(2, now);
+                    ps.setString(3, cleanUser);
+                    ps.setString(4, currentHash);
+                    return ps.executeUpdate() > 0;
+                }
+            }
+        });
     }
 
     // ==================== 内部辅助方法 ====================

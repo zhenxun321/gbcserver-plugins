@@ -19,6 +19,8 @@ whitelist:
   web-auth-window-minutes: 30
   # 关闭白名单时，玩家首次进服是否自动在数据库中建档
   auto-create-user-on-join: false
+  # Geyser / Floodgate 基岩版玩家前缀（留空表示仅允许标准 Java 用户名；如 "." 或 "*"）
+  floodgate-prefix: ""
 
 # 每日签到与积分配置（默认关闭，可在此或 Web 管理端开启）
 signin:

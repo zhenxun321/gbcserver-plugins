@@ -17,6 +17,7 @@ public final class PasswordUtil {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final char[] COUPON_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
+    private static final Pattern FLOODGATE_BODY_PATTERN = Pattern.compile("^[A-Za-z0-9_][A-Za-z0-9_ ]{0,29}[A-Za-z0-9_]$");
     private static final String DUMMY_HASH = BCrypt.hashpw("gbc-dummy-timing-guard", BCrypt.gensalt(10));
 
     private PasswordUtil() {
@@ -71,7 +72,25 @@ public final class PasswordUtil {
     }
 
     public static boolean isValidMinecraftUsername(String username) {
-        return username != null && USERNAME_PATTERN.matcher(username.trim()).matches();
+        return isValidMinecraftUsername(username, "");
+    }
+
+    public static boolean isValidMinecraftUsername(String username, String floodgatePrefix) {
+        if (username == null) {
+            return false;
+        }
+        String trimmed = username.trim();
+        if (USERNAME_PATTERN.matcher(trimmed).matches()) {
+            return true;
+        }
+        if (floodgatePrefix == null || floodgatePrefix.isEmpty()) {
+            return false;
+        }
+        if (!trimmed.startsWith(floodgatePrefix) || trimmed.length() < 3 || trimmed.length() > 32) {
+            return false;
+        }
+        String body = trimmed.substring(floodgatePrefix.length());
+        return FLOODGATE_BODY_PATTERN.matcher(body).matches();
     }
 
     public static String normalizeNameKey(String username) {
