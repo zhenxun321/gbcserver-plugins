@@ -1,20 +1,32 @@
 <div align="center">
   <img src="docs/images/logo-readme.png" alt="GBCServerPlugin logo" width="180">
   <h1>GBCServerPlugin</h1>
-  <p>面向小型 Minecraft Java 服务器的 Gbcserver-Go 轻量便携版（单 JAR 插件 + 内嵌 Web 门户）。</p>
+  <p>面向小型 Minecraft Java 服务器的 Gbcserver-Go 轻量便携版（全平台分包单 JAR 插件 + 内嵌 Web 门户）。</p>
   <p><a href="README.en.md">English</a> | <a href="https://github.com/zhenxun321/gbcserver-plugins/releases">下载与更新日志</a> | <a href="https://github.com/zhenxun321/gbcserver-go">Gbcserver-Go 完整版</a></p>
 </div>
 
-GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及按需开启的每日签到、积分商城、物品兑换码与排行榜集成到单个 Minecraft 插件 JAR 中。无需额外部署 Go / Node.js 服务端、无需配置外部数据库或插件通信令牌，放入 `plugins/` 目录即可运行。
+GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及按需开启的每日签到、积分商城、物品兑换码与排行榜集成到单个 Minecraft 插件 JAR 中。无需额外部署 Go / Node.js 服务端、无需配置外部数据库或插件通信令牌，选择对应服务端与版本的发行 JAR 放入插件目录即可运行。
 
 ## 能做什么
 
 - **白名单与网页授权（默认开启）**：支持 `web_auth`（网页登录授权进服）、`static`（静态白名单）与 `off`（关闭白名单）三种模式，有效防小号与假冒名
 - **内嵌轻量 Web 门户（默认开启）**：基于 JDK 内置 `HttpServer` 提供玩家端（`/`）与管理后台（默认 `/admin`），实时查看在线状态、管理白名单/积分/商品/兑换码与功能开关
-- **按需热开关的扩展模块（默认关闭）**：每日签到与连签积分、积分商城（网页 + 游戏内箱子 GUI）、物品兑换码（单品/礼包、支持指定玩家与一次性核销）、积分/在线时长排行榜，均可在 `/admin` 一键启停并立即写入 `config.yml` 生效，无需重启服务器
+- **按需热开关的扩展模块（默认关闭）**：每日签到与连签积分、积分商城（网页 + Bukkit 箱子 GUI / Sponge 指令购买）、物品兑换码（单品/礼包、支持指定玩家与一次性核销）、积分/在线时长排行榜，均可在 `/admin` 一键启停并立即写入 `config.yml` 生效，无需重启服务器
 - **离线安全发货与满包保护**：网页兑换商品或兑换码时自动写入 SQLite 离线待发账本，玩家在线立即发放到背包，离线则下次进服自动补发；背包空间不足时安全留存账本并提醒玩家
 - **安全与并发加固**：bcrypt 密码哈希、独立隔离的 HttpOnly/SameSite Cookie 会话、同源 CSRF 与 CSP 防护、按 IP 防爆破锁定、反代头防抢注初始化、线程安全状态快照与发货防重入锁
-- **全衍生端与 Folia / Geyser 兼容**：基于 Spigot `1.13.2` API 与 Java 8 字节码构建，兼容 Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.13+`）、Java 8 / 11 / 17 / 21、Geyser/Floodgate 基岩版前缀与子路径反向代理
+- **全平台与高低版本兼容**：按兼容边界提供 **5 个独立发行 JAR**，完整覆盖 Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.8.8` – `26.4.1`）与 **Sponge**（API 7 / 8 / 14），支持 Geyser/Floodgate 基岩版前缀与子路径反向代理
+
+## 支持平台与发行版矩阵（v0.2.0）
+
+| 发行 JAR（`target/dist/`） | 适用服务端 | 支持 MC 版本 | Java 要求 | 存放目录 / 数据目录 |
+| --- | --- | --- | --- | --- |
+| `GBCServerPlugin-0.2.0-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.2.0-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper（Legacy） | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.2.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla（API 7.4） | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla（API 8.2） | `1.16.5` | Java 8 – 17 | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla（API 14） | `1.21.4` | Java 21+ | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
+
+> **说明**：Bukkit / Legacy 版本复用服务端内置 `sqlite-jdbc`，单包约 375 KB；Sponge 服务端默认不含 SQLite 驱动，因此 Sponge 三个发行版已随包内嵌 `sqlite-jdbc`，放入即用。
 
 ## 与 Gbcserver-Go 如何选型
 
@@ -22,15 +34,15 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 | --- | --- | --- |
 | 部署形态 | 单个 Minecraft 插件 JAR，内嵌 SQLite 与 Web | 独立 Go 服务端 + `GBCPlugin` 游戏插件 |
 | 适用场景 | 单台小型/亲友 Minecraft 服务器，追求零运维开箱即用 | 中大型单服或 **L2 多服务器统一控制台** |
-| 核心功能 | 白名单、Web 门户/后台、签到、商城（含游戏内 GUI）、兑换码、排行榜 | 完整网页门户、签到、商城、兑换码、分服物品库同步 |
+| 核心功能 | 白名单、Web 门户/后台、签到、商城、兑换码、排行榜 | 完整网页门户、签到、商城、兑换码、分服物品库同步 |
 | 进阶运维 | 轻量化，不内置邮件/告警/多服 | 7 天服务器状态监控、SMTP 邮件与模板、Webhook 告警、管理员 TOTP 2FA、在线热备与跨公网插件网关 |
 
 > 如果你只需要给一台小型服务器快速加上白名单网页授权、签到、商城和兑换码，直接使用本插件即可；若后续需要多服统一管理、邮件验证、离线告警或独立高性能 Web 服务，可选择 [Gbcserver-Go](https://github.com/zhenxun321/gbcserver-go)。
 
 ## 快速开始（3 步上手）
 
-1. **下载并安装插件**  
-   前往 [GitHub Releases](https://github.com/zhenxun321/gbcserver-plugins/releases) 下载最新 `GBCServerPlugin-x.x.x.jar`，放入服务端 `plugins/` 目录后启动或重启服务器。
+1. **下载并安装对应发行版插件**  
+   前往 [GitHub Releases](https://github.com/zhenxun321/gbcserver-plugins/releases) 按上表下载匹配你服务端与 MC 版本的 JAR，放入 `plugins/`（Bukkit 系）或 `mods/` / `plugins/`（Sponge）目录后启动服务器。
 
 2. **创建 Web 管理员账号**  
    首次启动后，在**服务端控制台**执行（密码至少 8 位）：
@@ -57,7 +69,7 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 | 白名单与网页授权（`web_auth`） | 默认开启 | `config.yml` 或 `/admin` |
 | 内嵌轻量 Web 门户（`/` 与 `/admin`） | 默认开启 | `config.yml`（修改端口/监听地址后执行 `/gbc admin reload` 或重启） |
 | 每日签到与积分 | 默认关闭 | `config.yml` 或 `/admin` 一键开启 |
-| 积分商城（网页 + 游戏内箱子 GUI） | 默认关闭 | `config.yml` 或 `/admin` 一键开启 |
+| 积分商城（网页 + 游戏内箱子 GUI / Sponge 购买指令） | 默认关闭 | `config.yml` 或 `/admin` 一键开启 |
 | 物品兑换码 | 默认关闭 | `config.yml` 或 `/admin` 一键开启 |
 | 积分 / 在线时长排行榜 | 默认关闭 | `config.yml` 或 `/admin` 一键开启 |
 
@@ -81,7 +93,8 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 | `/gbc passwd <密码>`（别名 `password`） | 首次设置网页门户登录密码（6–72 字节 UTF-8；已设密码且开启 Web 时请前往网页端修改） | 基础 |
 | `/gbc claim` | 主动触发领取离线/背包满暂存的待发物品 | 基础 |
 | `/gbc sign` | 每日签到领取积分 | 需开启签到 |
-| `/gbc shop` | 打开游戏内积分商城箱子 GUI | 需开启商城 |
+| `/gbc shop` | 打开游戏内积分商城箱子 GUI（Sponge 版为聊天栏商品列表） | 需开启商城 |
+| `/gbc buy <商品ID>` | Sponge 版游戏内直接购买指定商城商品 | 需开启商城（Sponge） |
 | `/gbc top [points\|time]`（别名 `rank`） | 查看积分 / 在线时长排行榜 | 需开启排行榜 |
 | `/coupon <兑换码>` | 兑换物品或礼包 | 需开启兑换码 |
 | `/gbc help` | 查看指令帮助 | 基础 |
@@ -96,22 +109,18 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 | `/gbc admin reload` | 热重载 `config.yml`（监听地址与端口未变时不中断 Web 服务） |
 | `/gbc admin whitelist <add\|ban\|unban\|del> <玩家>` | 添加、封禁、解封或删除玩家白名单 |
 | `/gbc admin points <give\|set> <玩家> <数量>` | 给玩家发放或直接设置积分 |
-| `/gbc admin shop add <物品ID> <数量> <积分> <名称>` | 上架商城物品（也可在 `/admin` 网页操作） |
+| `/gbc admin shop add <物品ID> <数量> <积分> <名称>` | 上架商城物品（也可在 `/admin` 网页操作；Legacy 支持 `MATERIAL:data`） |
 | `/gbc admin coupon create <物品ID> <数量> [天数] [指定玩家]` | 生成兑换码（也可在 `/admin` 网页操作） |
 
-## 支持环境与源码构建
+## 源码构建（6 模块多发行版）
 
-- **服务端**：Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.13` 及以上）
-- **Java 版本**：Java 8 / 11 / 17 / 21
-- **数据存储**：自动在 `plugins/GBCServerPlugin/gbcserver.db` 生成 SQLite 数据库（WAL 模式，无需外部数据库）
-
-从源码构建需要 JDK 8+ 与 Maven 3.6+：
+从源码一键构建全部 5 个发行 JAR 需要 **JDK 21+** 与 **Maven 3.9+**（`core`、`bukkit`、`bukkit-legacy`、`sponge-api7`、`sponge-api8` 编译目标为 Java 8 字节码，`sponge-api14` 编译目标为 Java 21）：
 
 ```bash
-mvn clean test package
+mvn clean package
 ```
 
-构建产物（已 Shade 重定位依赖）位于 `target/GBCServerPlugin-<version>.jar`。
+构建完成后，全部 5 个 Shade 发行版 JAR 统一输出在 `target/dist/` 目录下。
 
 ## 获取帮助
 

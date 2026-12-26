@@ -6,12 +6,16 @@ English: This guide covers installation, data directory layout, full `config.yml
 
 ## 运行环境要求 / Requirements
 
-- **Minecraft 服务端**：Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.13` 及以上，支持 `1.13+` 至 `1.21+`）
-- **Java 运行时**：Java 8 / 11 / 17 / 21
-- **SQLite 驱动**：Spigot / Paper / Purpur / Leaves / Folia 服务端均内置 `sqlite-jdbc`，无需额外安装数据库或驱动
+- **Minecraft 服务端与发行版**：
+  - 现代 Bukkit 系（Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**，`1.13` – `26.4.1`）：使用 `GBCServerPlugin-<ver>-bukkit-1.13-26.4.1.jar`（Java 8 – 21+）
+  - 低版本 Bukkit 系（Bukkit / Spigot / Paper，`1.8.8` – `1.12.2`）：使用 `GBCServerPlugin-<ver>-bukkit-legacy-1.8.8-1.12.2.jar`（Java 8 – 21）
+  - SpongeAPI 7（`1.12.2`）：使用 `GBCServerPlugin-<ver>-sponge-api7-1.12.2.jar`（Java 8）
+  - SpongeAPI 8（`1.16.5`）：使用 `GBCServerPlugin-<ver>-sponge-api8-1.16.5.jar`（Java 8 – 17）
+  - SpongeAPI 14（`1.21.4`）：使用 `GBCServerPlugin-<ver>-sponge-api14-1.21.4.jar`（Java 21+）
+- **SQLite 驱动**：Bukkit / Legacy 复用服务端内置 `sqlite-jdbc`；Sponge 三个发行版已随包内嵌 `sqlite-jdbc`，均无需额外安装外部数据库或驱动
 - **网络端口**：默认监听本机 `127.0.0.1:8080`（可在 `config.yml` 中修改）
 
-English: Requires Bukkit/Spigot/Paper/Purpur/Leaves/Folia (`1.13+`) on Java 8/11/17/21. `sqlite-jdbc` is bundled by modern server jars, so no external database is needed. The embedded Web server listens on `127.0.0.1:8080` by default.
+English: Choose the matching edition JAR for Bukkit/Spigot/Paper/Purpur/Leaves/Folia (`1.13`–`26.4.1` or legacy `1.8.8`–`1.12.2`) or Sponge (API 7/8/14). Bukkit editions reuse server-bundled `sqlite-jdbc`, while Sponge editions bundle `sqlite-jdbc` directly. The embedded Web server listens on `127.0.0.1:8080` by default.
 
 ## 安装与首次初始化 / Installation & Initial Setup
 
@@ -30,7 +34,7 @@ English: Drop `GBCServerPlugin-<version>.jar` into `plugins/` and start the serv
 
 ## 目录与数据文件 / Data Directory Layout
 
-首次启动后，插件会在 `plugins/GBCServerPlugin/` 下维护以下文件：
+首次启动后，插件会在数据目录（Bukkit 系为 `plugins/GBCServerPlugin/`，Sponge 版为 `config/gbcserverplugin/`）下维护以下文件：
 
 | 路径 | 用途 |
 | --- | --- |

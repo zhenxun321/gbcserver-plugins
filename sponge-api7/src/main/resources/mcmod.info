@@ -1,0 +1,17 @@
+[
+  {
+    "modid": "gbcserverplugin",
+    "name": "GBCServerPlugin",
+    "version": "0.2.0",
+    "description": "SpongeAPI 7 (MC 1.12.2) all-in-one portable GBC server plugin with whitelist, sign-in, shop, coupons, leaderboard, and embedded Web portal.",
+    "authorList": [
+      "GBC_Team"
+    ],
+    "dependencies": [
+      "spongeapi"
+    ],
+    "requiredMods": [
+      "spongeapi"
+    ]
+  }
+]

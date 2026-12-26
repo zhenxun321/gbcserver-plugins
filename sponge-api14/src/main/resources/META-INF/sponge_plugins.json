@@ -1,0 +1,29 @@
+{
+  "loader": {
+    "name": "java_plain",
+    "version": "1.0"
+  },
+  "license": "GPL-3.0-or-later",
+  "plugins": [
+    {
+      "id": "gbcserverplugin",
+      "name": "GBCServerPlugin",
+      "version": "0.2.0",
+      "entrypoint": "com.gbc.server.sponge14.GBCServerSponge14Plugin",
+      "description": "SpongeAPI 14 (MC 1.21.4, Java 21) all-in-one portable GBC server plugin.",
+      "contributors": [
+        {
+          "name": "GBC_Team"
+        }
+      ],
+      "dependencies": [
+        {
+          "id": "spongeapi",
+          "version": "14.0.0",
+          "load-order": "after",
+          "optional": false
+        }
+      ]
+    }
+  ]
+}
