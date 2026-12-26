@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GPL-3.0-only"
+
+[[mods]]
+modId="gbcserverplugin"
+version="0.2.0"
+displayName="GBCServerPlugin"
+authors="GBCServer"
+description='''
+Standalone all-in-one GBC whitelist, check-in, points shop, coupon, leaderboard and embedded Web UI mod for NeoForge 1.21.1 servers.
+'''
+
+[[dependencies.gbcserverplugin]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.gbcserverplugin]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="SERVER"

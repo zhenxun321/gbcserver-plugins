@@ -16,6 +16,7 @@
       <span class="muted" id="nav-user"></span>
       <button class="btn secondary sm hidden" id="logout-btn" onclick="logout()">退出登录</button>
       <a class="muted" id="admin-link" href="admin">管理端</a>
+      <button class="btn secondary sm" type="button" data-language-toggle>EN</button>
     </div>
   </header>
 
@@ -127,6 +128,8 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="i18n-player.js"></script>
+  <script src="i18n.js"></script>
   <script>
     let siteFeatures = {
       whitelistMode: 'web_auth',
@@ -212,7 +215,8 @@
         allowRegistration: data.allowRegistration !== false
       };
       document.getElementById('site-title').textContent = data.serverName;
-      document.title = data.serverName + ' - 玩家门户';
+      if (window.GBCI18N) window.GBCI18N.setTitle(data.serverName + ' - 玩家门户');
+      else document.title = data.serverName + ' - 玩家门户';
       document.getElementById('online-badge').textContent = '在线 ' + data.onlinePlayers + ' / ' + data.maxPlayers;
       document.getElementById('server-motd').textContent = data.motd || 'Minecraft Server Online';
       document.getElementById('server-version').textContent = data.version || '';
@@ -242,8 +246,9 @@
       document.getElementById('stat-days').textContent = u.totalDays + ' / ' + u.consecutiveDays + ' 天';
       document.getElementById('stat-time').textContent = fmtTime(u.onlineTimeMs);
       document.getElementById('stat-last-sign').textContent = u.lastSign ? ('上次签到: ' + u.lastSign) : '尚未签到';
+      const locale = window.GBCI18N ? window.GBCI18N.locale() : undefined;
       document.getElementById('stat-auth').textContent = u.authorizedUntil > Date.now()
-        ? '白名单授权有效至 ' + new Date(u.authorizedUntil).toLocaleTimeString()
+        ? '白名单授权有效至 ' + new Date(u.authorizedUntil).toLocaleTimeString(locale)
         : '重新登录可刷新白名单进服授权';
       applyFeatureVisibility();
       if (siteFeatures.signInEnabled) {
@@ -294,9 +299,9 @@
       }
       box.innerHTML = data.items.map(it => `
         <div class="card" style="margin:0;">
-          <div style="font-weight:700;">${esc(it.name)} <span class="badge">x${it.amount}</span></div>
-          <div class="muted" style="margin:4px 0;">${esc(it.itemId)}</div>
-          <div class="muted">${esc(it.description || '')}</div>
+          <div style="font-weight:700;"><span data-user-content>${esc(it.name)}</span> <span class="badge">x${it.amount}</span></div>
+          <div class="muted" style="margin:4px 0;" data-user-content>${esc(it.itemId)}</div>
+          <div class="muted" data-user-content>${esc(it.description || '')}</div>
           <div class="row" style="justify-content:space-between;margin-top:12px;">
             <strong>${it.points} 积分 · ${it.stock == null ? '无限库存' : ('库存 ' + it.stock)}</strong>
             <button class="btn sm" data-buy-id="${esc(it.id)}">购买</button>
@@ -324,7 +329,7 @@
       tbody.innerHTML = (data.entries || []).map(e => `
         <tr>
           <td>#${e.rank}</td>
-          <td>${esc(e.name)}</td>
+          <td data-user-content>${esc(e.name)}</td>
           <td>${e.points}</td>
           <td>${e.totalDays}</td>
           <td>${fmtTime(e.onlineTimeMs)}</td>

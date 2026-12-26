@@ -16,6 +16,7 @@
       <span class="muted" id="admin-name"></span>
       <button class="btn secondary sm hidden" id="admin-logout" onclick="adminLogout()">退出</button>
       <a class="muted" id="portal-link" href="./">返回玩家门户</a>
+      <button class="btn secondary sm" type="button" data-language-toggle>EN</button>
     </div>
   </header>
 
@@ -187,6 +188,9 @@
   <datalist id="mc-materials"></datalist>
   <div class="toast" id="toast"></div>
 
+  <script src="i18n-player.js"></script>
+  <script src="i18n-admin.js"></script>
+  <script src="i18n.js"></script>
   <script>
     const BASE = location.pathname.endsWith('/') ? '../' : './';
     document.getElementById('portal-link').setAttribute('href', BASE);
@@ -254,7 +258,10 @@
     }
     async function checkStatus() {
       const data = await api(BASE + 'api/admin/status');
-      document.getElementById('admin-title').textContent = (data.serverName || 'GBC') + ' - 管理端';
+      const adminTitle = (data.serverName || 'GBC') + ' - 管理端';
+      document.getElementById('admin-title').textContent = adminTitle;
+      if (window.GBCI18N) window.GBCI18N.setTitle(adminTitle);
+      else document.title = adminTitle;
       document.getElementById('setup-card').classList.toggle('hidden', data.configured);
       document.getElementById('login-card').classList.toggle('hidden', !data.configured || data.authenticated);
       document.getElementById('console-section').classList.toggle('hidden', !data.authenticated);
@@ -363,7 +370,7 @@
       renderPager('users', usersOffset, total);
       document.getElementById('users-body').innerHTML = (data.users || []).map(u => `
         <tr>
-          <td>${esc(u.name)}</td>
+          <td data-user-content>${esc(u.name)}</td>
           <td><span class="badge ${u.status === 'active' ? 'ok' : 'danger'}">${esc(u.status)}</span></td>
           <td>${u.points}</td>
           <td>${u.totalDays}天</td>
@@ -408,8 +415,8 @@
       const data = await api(BASE + 'api/admin/shop');
       document.getElementById('shop-body').innerHTML = (data.items || []).map(it => `
         <tr>
-          <td>${esc(it.name)}</td>
-          <td>${esc(it.itemId)}</td>
+          <td data-user-content>${esc(it.name)}</td>
+          <td data-user-content>${esc(it.itemId)}</td>
           <td>${it.amount}</td>
           <td>${it.points}</td>
           <td>${it.stock == null ? '无限' : it.stock}</td>

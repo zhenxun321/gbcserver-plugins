@@ -11,8 +11,11 @@
   - `sponge-api7/`：SpongeAPI `7.4.0`（MC `1.12.2`，Java 8），含 `mcmod.info`，随包内嵌 `sqlite-jdbc`（不重定位 `org.sqlite`，排除 `org.slf4j:slf4j-api`）。
   - `sponge-api8/`：SpongeAPI `8.2.0`（MC `1.16.5`，Java 8），含 `META-INF/sponge_plugins.json`，随包内嵌 `sqlite-jdbc`。
   - `sponge-api14/`：SpongeAPI `14.0.0`（MC `1.21.4`，Java 21），含 `META-INF/sponge_plugins.json`，随包内嵌 `sqlite-jdbc`。
+- **4 模块 Gradle 模组架构（`mods/`）**：
+  - `mods/fabric-1.20.1/`、`mods/fabric-1.21.1/`、`mods/forge-1.20.1/`、`mods/neoforge-1.21.1/`：直接复用 `core/src/main/java` 与 `core/src/main/resources`，通过 `PortablePlatform` + `PortableRuntime` 提供与 Sponge 版一致的完整白名单、内嵌 Web 门户、签到、商城、兑换码与排行榜功能；随包内嵌 `sqlite-jdbc`（绝不重定位 `org.sqlite`，排除 `org.slf4j:slf4j-api` 与 `module-info.class`）。
+  - `mods/build-mods.ps1` / `mods/build-mods.sh`：若未检测到全局 Gradle，自动拉取 Gradle 8.10.2 至 `~/.gbc-toolchains/gradle-8.10.2`，仅命令行调用、绝不注册或修改任何系统/用户环境变量。
 - **依赖重定位**：所有发行版均将 `org.json` 与 `org.mindrot` 重定位至 `com.gbc.server.libs.*`，避免与服务端或其他插件冲突。
-- **版本号唯一真源**：根 `pom.xml` 及各子模块 `<parent><version>`；`bukkit`/`bukkit-legacy` 的 `plugin.yml` 通过 `${project.version}` 过滤自动同步，Sponge 元数据文件（`mcmod.info` / `sponge_plugins.json`）在升级版本时须同步更新。
+- **版本号唯一真源**：根 `pom.xml` 及各子模块 `<parent><version>`；`bukkit`/`bukkit-legacy` 的 `plugin.yml` 通过 `${project.version}` 过滤自动同步，Sponge 元数据文件（`mcmod.info` / `sponge_plugins.json`）与 `mods/` 下各模块 `build.gradle` / `fabric.mod.json` / `mods.toml` / `neoforge.mods.toml` / 主类常量及构建脚本在升级版本时须同步更新。
 - **用户文档与接口契约**：
   - `README.md` / `README.en.md`
   - `openapi.yaml`
@@ -41,13 +44,16 @@
 
 ## 3. 本地开发与验证
 
-修改 Java 源码、配置或内嵌前端后，提交前请完成全量测试与打包验证（需 **JDK 21+** 与 **Maven 3.9+**）：
+修改 Java 源码、配置或内嵌前端后，提交前请完成 I18N 校验与全量测试打包验证（需 **JDK 21+**、**Maven 3.9+** 与 **Node.js**）：
 
 ```bash
+node scripts/check-i18n.cjs
 mvn clean package
+pwsh -NoProfile -File mods/build-mods.ps1
+pwsh -NoProfile -File scripts/verify-dist.ps1 -UpdateChecksums
 ```
 
-确认全部单元测试（`ConfigStoreTest` + `GbcServiceTest`）通过，且 `target/dist/` 下全部 5 个发行版 JAR 正常生成（包含重定位后的 `com.gbc.server.libs.*` 与对应平台元数据）。
+确认 `node scripts/check-i18n.cjs` 输出 `Total missing i18n strings: 0`，全部单元测试（`ConfigStoreTest` + `GbcServiceTest`）通过，且 `target/dist/` 下全部 9 个发行版 JAR 通过 `verify-dist.ps1` 二次校验（字节码版本、重定位 `com.gbc.server.libs.*`、`org.sqlite` 未重定位且含 JNI 原生库、无 `module-info.class` 冲突及对应平台元数据）。
 
 ## 4. 文档时效性同步门禁（发版前必查）
 

@@ -226,6 +226,18 @@ public final class EmbeddedWebServer {
                 sendStaticResource(ex, "/web/app.css", "text/css; charset=utf-8");
                 return;
             }
+            if ("/i18n.js".equals(path) || path.endsWith("/i18n.js")) {
+                sendStaticResource(ex, "/web/i18n.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/i18n-player.js".equals(path) || path.endsWith("/i18n-player.js")) {
+                sendStaticResource(ex, "/web/i18n-player.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/i18n-admin.js".equals(path) || path.endsWith("/i18n-admin.js")) {
+                sendStaticResource(ex, "/web/i18n-admin.js", "application/javascript; charset=utf-8");
+                return;
+            }
         }
 
         // 对所有 POST 写接口执行同源 CSRF 校验

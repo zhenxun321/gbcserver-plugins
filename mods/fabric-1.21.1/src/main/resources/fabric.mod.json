@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "gbcserverplugin",
+  "version": "0.2.0",
+  "name": "GBCServerPlugin",
+  "description": "Standalone all-in-one GBC whitelist, check-in, points shop, coupon, leaderboard and embedded Web UI mod for Fabric 1.21.1 servers.",
+  "authors": ["GBCServer"],
+  "license": "GPL-3.0-only",
+  "environment": "server",
+  "entrypoints": {
+    "server": [
+      "com.gbc.server.fabric1211.GBCServerFabric1211Mod"
+    ]
+  },
+  "mixins": [
+    "gbcserverplugin.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

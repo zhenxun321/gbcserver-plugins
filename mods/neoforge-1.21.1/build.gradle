@@ -1,0 +1,104 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.78'
+    id 'com.gradleup.shadow' version '8.3.5'
+}
+
+group = 'com.gbc'
+version = '0.2.0'
+
+base {
+    archivesName = 'GBCServerPlugin'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir '../../core/src/main/java'
+        }
+        resources {
+            srcDir '../../core/src/main/resources'
+        }
+    }
+}
+
+neoForge {
+    version = '21.1.77'
+}
+
+repositories {
+    maven {
+        name = 'LocalFallback'
+        url = uri('local-maven')
+    }
+    maven {
+        name = 'MinecraftLibs'
+        url = 'https://libraries.minecraft.net'
+    }
+    maven {
+        name = 'CreeperHost'
+        url = 'https://maven.creeperhost.net'
+        content {
+            excludeModule('net.neoforged', 'minecraft-dependencies')
+        }
+    }
+    maven {
+        name = 'BMCLAPI'
+        url = 'https://bmclapi2.bangbang93.com/maven'
+        content {
+            excludeModule('net.neoforged', 'minecraft-dependencies')
+        }
+    }
+    mavenCentral()
+}
+
+repositories.all { repo ->
+    if (repo instanceof MavenArtifactRepository && repo.url?.host == 'maven.neoforged.net') {
+        repo.url = uri('https://maven.creeperhost.net')
+        repo.content {
+            excludeModule('net.neoforged', 'minecraft-dependencies')
+        }
+    }
+}
+
+configurations {
+    shade
+    implementation.extendsFrom(shade)
+}
+
+dependencies {
+    shade 'org.json:json:20250517'
+    shade 'org.mindrot:jbcrypt:0.4'
+    shade('org.xerial:sqlite-jdbc:3.45.3.0') {
+        exclude group: 'org.slf4j', module: 'slf4j-api'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+shadowJar {
+    configurations = [project.configurations.shade]
+    relocate 'org.json', 'com.gbc.server.libs.org.json'
+    relocate 'org.mindrot', 'com.gbc.server.libs.org.mindrot'
+    // 绝不重定位 org.sqlite，否则会破坏 SQLite JDBC 的 JNI 原生库加载。
+    exclude 'module-info.class'
+    exclude 'META-INF/versions/**/module-info.class'
+    exclude 'META-INF/maven/**'
+    exclude 'META-INF/*.SF'
+    exclude 'META-INF/*.DSA'
+    exclude 'META-INF/*.RSA'
+    archiveBaseName = 'GBCServerPlugin'
+    archiveVersion = project.version
+    archiveClassifier = 'neoforge-1.21.1'
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('shadowJar')
+}

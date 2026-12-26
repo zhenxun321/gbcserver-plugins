@@ -11,10 +11,10 @@ GBCServerPlugin bundles whitelist authorization, a player Web portal, an adminis
 
 - **Whitelist & Web Authorization (enabled by default)**: Supports `web_auth` (web login authorization window), `static` (traditional allowlist), and `off` modes to protect small servers from impersonation and alt accounts
 - **Embedded Lightweight Web Portal (enabled by default)**: Powered by the JDK built-in `HttpServer`, providing a player portal (`/`) and admin console (default `/admin`) for live server status, whitelist/points/shop/coupon management, and runtime feature toggles
-- **Opt-in Modules with Live Toggles (disabled by default)**: Daily check-ins with streak bonuses, points shop (Web + Bukkit chest GUI / Sponge chat purchase command), item/bundle coupons (with optional player binding and one-time redemption), and points/playtime leaderboards—toggleable live from `/admin` and persisted to `config.yml` without restarting
+- **Opt-in Modules with Live Toggles (disabled by default)**: Daily check-ins with streak bonuses, points shop (Web + Bukkit chest GUI / Sponge, Fabric, Forge & NeoForge chat purchase command), item/bundle coupons (with optional player binding and one-time redemption), and points/playtime leaderboards—toggleable live from `/admin` and persisted to `config.yml` without restarting
 - **Offline Delivery & Full-Inventory Safety**: Web shop purchases and coupon redemptions are recorded in a SQLite pending-delivery ledger, delivered immediately when online or automatically upon next join, and safely retained if the player's inventory is full
 - **Hardened Security & Concurrency**: bcrypt password hashing, isolated HttpOnly/SameSite Cookie sessions, same-origin CSRF and CSP headers, per-IP brute-force lockout, reverse-proxy anti-hijack setup guard, thread-safe status snapshots, and re-entrancy-safe delivery locking
-- **Full Platform & MC Version Coverage**: Distributed as **5 dedicated edition JARs** covering Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** (`1.8.8` – `26.4.1`) and **Sponge** (API 7 / 8 / 14), with Geyser/Floodgate Bedrock prefix and subpath reverse-proxy support
+- **Full Platform & MC Version Coverage**: Distributed as **9 dedicated edition JARs** covering Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** (`1.8.8` – `26.4.1`), **Sponge** (API 7 / 8 / 14), and **Fabric / Forge / NeoForge** (`1.20.1` / `1.21.1`), with Geyser/Floodgate Bedrock prefix and subpath reverse-proxy support
 
 ## Supported Platforms & Edition Matrix (v0.2.0)
 
@@ -25,8 +25,12 @@ GBCServerPlugin bundles whitelist authorization, a player Web portal, an adminis
 | `GBCServerPlugin-0.2.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla (API 7.4) | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
 | `GBCServerPlugin-0.2.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla (API 8.2) | `1.16.5` | Java 8 – 17 | `mods/` or `plugins/` → `config/gbcserverplugin/` |
 | `GBCServerPlugin-0.2.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla (API 14) | `1.21.4` | Java 21+ | `mods/` or `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-fabric-1.20.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-fabric-1.21.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-forge-1.20.1.jar` | Forge (`47.x`, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-neoforge-1.21.1.jar` | NeoForge (`21.1.x`, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
 
-> **Note**: Bukkit and Legacy editions reuse the server-provided `sqlite-jdbc` driver (~375 KB JAR). Because Sponge servers do not bundle SQLite, all three Sponge editions embed `sqlite-jdbc` directly for zero-setup deployment.
+> **Note**: Bukkit and Legacy editions reuse the server-provided `sqlite-jdbc` driver (~375 KB JAR). Because Sponge, Fabric, Forge, and NeoForge servers do not bundle SQLite, those 7 editions embed `sqlite-jdbc` directly (keeping `org.sqlite` unrelocated for JNI and excluding `slf4j-api`) for zero-setup deployment.
 
 ## Choosing Between GBCServerPlugin and Gbcserver-Go
 
@@ -42,7 +46,7 @@ GBCServerPlugin bundles whitelist authorization, a player Web portal, an adminis
 ## Quick Start (3 Steps)
 
 1. **Download and install the matching edition**  
-   Download the JAR matching your server loader and Minecraft version from [GitHub Releases](https://github.com/zhenxun321/gbcserver-plugins/releases), place it into `plugins/` (Bukkit family) or `mods/` / `plugins/` (Sponge), and start the server.
+   Download the JAR matching your server loader and Minecraft version from [GitHub Releases](https://github.com/zhenxun321/gbcserver-plugins/releases), place it into `plugins/` (Bukkit family) or `mods/` (Sponge / Fabric / Forge / NeoForge; Sponge API 8/14 also supports `plugins/`), and start the server.
 
 2. **Create a Web administrator account**  
    Run the following command in the **server console** (password must be at least 8 characters):
@@ -112,15 +116,35 @@ Configure `whitelist.mode` in `config.yml` or via `/admin`:
 | `/gbc admin shop add <itemId> <amount> <points> <name>` | List a new shop item (also available in `/admin`; Legacy supports `MATERIAL:data`) |
 | `/gbc admin coupon create <itemId> <amount> [days] [player]` | Generate a coupon code (also available in `/admin`) |
 
-## Building from Source (6-Module Multi-Edition)
+## Building from Source (6 Maven + 4 Gradle Modules, 9 Editions)
 
-Building all 5 shaded edition JARs requires **JDK 21+** and **Maven 3.9+** (`core`, `bukkit`, `bukkit-legacy`, `sponge-api7`, and `sponge-api8` compile to Java 8 bytecode; `sponge-api14` compiles to Java 21):
+Building all 9 shaded edition JARs requires **JDK 21+** and **Maven 3.9+**:
+
+1. **Build the 5 Bukkit / Sponge editions** (`core`, `bukkit`, `bukkit-legacy`, `sponge-api7`, `sponge-api8` target Java 8 bytecode; `sponge-api14` targets Java 21):
 
 ```bash
 mvn clean package
 ```
 
-All 5 shaded edition JARs are generated under `target/dist/`.
+2. **Build the 4 Fabric / Forge / NeoForge mod editions** (`1.20.1` targets Java 17; `1.21.1` targets Java 21):
+
+```powershell
+# Windows (PowerShell 7+)
+pwsh -NoProfile -File mods/build-mods.ps1
+
+# Linux / macOS
+sh mods/build-mods.sh
+```
+
+> **Local Toolchain Note**: If Gradle is not installed globally, `build-mods.ps1` / `build-mods.sh` automatically downloads **Gradle 8.10.2** into `~/.gbc-toolchains/gradle-8.10.2` (`%USERPROFILE%\.gbc-toolchains\gradle-8.10.2` on Windows) for **CLI-only invocation and never registers or modifies any system/user environment variables**.
+
+3. **Verify all 9 edition JARs and update checksums**:
+
+```powershell
+pwsh -NoProfile -File scripts/verify-dist.ps1 -UpdateChecksums
+```
+
+All 9 shaded edition JARs and `SHA256SUMS.txt` are generated under `target/dist/`.
 
 ## Help & Documentation
 

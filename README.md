@@ -11,10 +11,10 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 
 - **白名单与网页授权（默认开启）**：支持 `web_auth`（网页登录授权进服）、`static`（静态白名单）与 `off`（关闭白名单）三种模式，有效防小号与假冒名
 - **内嵌轻量 Web 门户（默认开启）**：基于 JDK 内置 `HttpServer` 提供玩家端（`/`）与管理后台（默认 `/admin`），实时查看在线状态、管理白名单/积分/商品/兑换码与功能开关
-- **按需热开关的扩展模块（默认关闭）**：每日签到与连签积分、积分商城（网页 + Bukkit 箱子 GUI / Sponge 指令购买）、物品兑换码（单品/礼包、支持指定玩家与一次性核销）、积分/在线时长排行榜，均可在 `/admin` 一键启停并立即写入 `config.yml` 生效，无需重启服务器
+- **按需热开关的扩展模块（默认关闭）**：每日签到与连签积分、积分商城（网页 + Bukkit 箱子 GUI / Sponge·Fabric·Forge·NeoForge 指令购买）、物品兑换码（单品/礼包、支持指定玩家与一次性核销）、积分/在线时长排行榜，均可在 `/admin` 一键启停并立即写入 `config.yml` 生效，无需重启服务器
 - **离线安全发货与满包保护**：网页兑换商品或兑换码时自动写入 SQLite 离线待发账本，玩家在线立即发放到背包，离线则下次进服自动补发；背包空间不足时安全留存账本并提醒玩家
 - **安全与并发加固**：bcrypt 密码哈希、独立隔离的 HttpOnly/SameSite Cookie 会话、同源 CSRF 与 CSP 防护、按 IP 防爆破锁定、反代头防抢注初始化、线程安全状态快照与发货防重入锁
-- **全平台与高低版本兼容**：按兼容边界提供 **5 个独立发行 JAR**，完整覆盖 Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.8.8` – `26.4.1`）与 **Sponge**（API 7 / 8 / 14），支持 Geyser/Floodgate 基岩版前缀与子路径反向代理
+- **全平台与高低版本兼容**：按兼容边界提供 **9 个独立发行 JAR**，完整覆盖 Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.8.8` – `26.4.1`）、**Sponge**（API 7 / 8 / 14）以及 **Fabric / Forge / NeoForge**（`1.20.1` / `1.21.1`），支持 Geyser/Floodgate 基岩版前缀与子路径反向代理
 
 ## 支持平台与发行版矩阵（v0.2.0）
 
@@ -25,8 +25,12 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 | `GBCServerPlugin-0.2.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla（API 7.4） | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
 | `GBCServerPlugin-0.2.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla（API 8.2） | `1.16.5` | Java 8 – 17 | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
 | `GBCServerPlugin-0.2.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla（API 14） | `1.21.4` | Java 21+ | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-fabric-1.20.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-fabric-1.21.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-forge-1.20.1.jar` | Forge（`47.x`，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.2.0-neoforge-1.21.1.jar` | NeoForge（`21.1.x`，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
 
-> **说明**：Bukkit / Legacy 版本复用服务端内置 `sqlite-jdbc`，单包约 375 KB；Sponge 服务端默认不含 SQLite 驱动，因此 Sponge 三个发行版已随包内嵌 `sqlite-jdbc`，放入即用。
+> **说明**：Bukkit / Legacy 版本复用服务端内置 `sqlite-jdbc`，单包约 375 KB；Sponge 与 Fabric / Forge / NeoForge 服务端默认不含 SQLite 驱动，因此这 7 个发行版均已随包内嵌 `sqlite-jdbc`（保留原生 JNI 路径并排除 `slf4j-api`），放入即用。
 
 ## 与 Gbcserver-Go 如何选型
 
@@ -42,7 +46,7 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 ## 快速开始（3 步上手）
 
 1. **下载并安装对应发行版插件**  
-   前往 [GitHub Releases](https://github.com/zhenxun321/gbcserver-plugins/releases) 按上表下载匹配你服务端与 MC 版本的 JAR，放入 `plugins/`（Bukkit 系）或 `mods/` / `plugins/`（Sponge）目录后启动服务器。
+   前往 [GitHub Releases](https://github.com/zhenxun321/gbcserver-plugins/releases) 按上表下载匹配你服务端与 MC 版本的 JAR，放入 `plugins/`（Bukkit 系）或 `mods/`（Sponge / Fabric / Forge / NeoForge；Sponge 8/14 亦可放 `plugins/`）目录后启动服务器。
 
 2. **创建 Web 管理员账号**  
    首次启动后，在**服务端控制台**执行（密码至少 8 位）：
@@ -112,15 +116,35 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 | `/gbc admin shop add <物品ID> <数量> <积分> <名称>` | 上架商城物品（也可在 `/admin` 网页操作；Legacy 支持 `MATERIAL:data`） |
 | `/gbc admin coupon create <物品ID> <数量> [天数] [指定玩家]` | 生成兑换码（也可在 `/admin` 网页操作） |
 
-## 源码构建（6 模块多发行版）
+## 源码构建（6 模块 Maven + 4 模块 Gradle，共 9 发行版）
 
-从源码一键构建全部 5 个发行 JAR 需要 **JDK 21+** 与 **Maven 3.9+**（`core`、`bukkit`、`bukkit-legacy`、`sponge-api7`、`sponge-api8` 编译目标为 Java 8 字节码，`sponge-api14` 编译目标为 Java 21）：
+从源码构建全部 9 个发行 JAR 需要 **JDK 21+** 与 **Maven 3.9+**：
+
+1. **构建 5 个 Bukkit / Sponge 发行版**（`core`、`bukkit`、`bukkit-legacy`、`sponge-api7`、`sponge-api8` 编译目标为 Java 8，`sponge-api14` 编译目标为 Java 21）：
 
 ```bash
 mvn clean package
 ```
 
-构建完成后，全部 5 个 Shade 发行版 JAR 统一输出在 `target/dist/` 目录下。
+2. **构建 4 个 Fabric / Forge / NeoForge 模组发行版**（`1.20.1` 目标 Java 17，`1.21.1` 目标 Java 21）：
+
+```powershell
+# Windows (PowerShell 7+)
+pwsh -NoProfile -File mods/build-mods.ps1
+
+# Linux / macOS
+sh mods/build-mods.sh
+```
+
+> **局部工具链说明**：若本机未全局安装 Gradle，`build-mods.ps1` / `build-mods.sh` 会自动拉取 **Gradle 8.10.2** 至用户目录 `~/.gbc-toolchains/gradle-8.10.2`（Windows 为 `%USERPROFILE%\.gbc-toolchains\gradle-8.10.2`），**仅在本次命令行执行期调用，绝不注册或修改任何系统/用户环境变量**。
+
+3. **二次校验全部 9 个发行版产物与生成校验和**：
+
+```powershell
+pwsh -NoProfile -File scripts/verify-dist.ps1 -UpdateChecksums
+```
+
+构建完成后，全部 9 个 Shade 发行版 JAR 及 `SHA256SUMS.txt` 统一输出在 `target/dist/` 目录下。
 
 ## 获取帮助
 

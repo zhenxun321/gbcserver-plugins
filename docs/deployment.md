@@ -34,7 +34,7 @@ English: Drop `GBCServerPlugin-<version>.jar` into `plugins/` and start the serv
 
 ## 目录与数据文件 / Data Directory Layout
 
-首次启动后，插件会在数据目录（Bukkit 系为 `plugins/GBCServerPlugin/`，Sponge 版为 `config/gbcserverplugin/`）下维护以下文件：
+首次启动后，插件会在数据目录（Bukkit 系为 `plugins/GBCServerPlugin/`，Sponge / Fabric / Forge / NeoForge 版为 `config/gbcserverplugin/`）下维护以下文件：
 
 | 路径 | 用途 |
 | --- | --- |

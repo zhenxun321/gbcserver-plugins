@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        maven {
+            name = 'CreeperHost'
+            url = 'https://maven.creeperhost.net'
+        }
+        maven {
+            name = 'BMCLAPI'
+            url = 'https://bmclapi2.bangbang93.com/maven'
+        }
+    }
+}
+
+rootProject.name = 'gbc-server-plugin-neoforge-1.21.1'
