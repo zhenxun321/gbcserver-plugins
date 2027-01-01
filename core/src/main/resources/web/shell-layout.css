@@ -521,23 +521,28 @@ html[data-theme="dark"] .nav-item.active {
 
 .admin-page #shop .coupon-table-wrap table {
     width: 100%;
-    min-width: 900px;
+    min-width: 980px;
     table-layout: fixed;
     margin: 0;
 }
 
-.admin-page #shop .coupon-table-wrap th:nth-child(1) { width: 16%; }
-.admin-page #shop .coupon-table-wrap th:nth-child(2) { width: 21%; }
-.admin-page #shop .coupon-table-wrap th:nth-child(3) { width: 13%; }
-.admin-page #shop .coupon-table-wrap th:nth-child(4) { width: 12%; }
-.admin-page #shop .coupon-table-wrap th:nth-child(5) { width: 11%; }
-.admin-page #shop .coupon-table-wrap th:nth-child(6) { width: 11%; }
-.admin-page #shop .coupon-table-wrap th:nth-child(7) { width: 16%; }
+.admin-page #shop .coupon-table-wrap th:nth-child(1) { width: 15%; }
+.admin-page #shop .coupon-table-wrap th:nth-child(2) { width: 20%; }
+.admin-page #shop .coupon-table-wrap th:nth-child(3) { width: 12%; }
+.admin-page #shop .coupon-table-wrap th:nth-child(4) { width: 11%; }
+.admin-page #shop .coupon-table-wrap th:nth-child(5) { width: 12%; }
+.admin-page #shop .coupon-table-wrap th:nth-child(6) { width: 10%; }
+.admin-page #shop .coupon-table-wrap th:nth-child(7) { width: 20%; }
 
 .admin-page #shop .coupon-table-wrap th:nth-child(6),
 .admin-page #shop .coupon-table-wrap td:nth-child(6) {
     text-align: center;
     vertical-align: middle;
+}
+
+.admin-page #shop .coupon-table-wrap th:nth-child(7),
+.admin-page #shop .coupon-table-wrap td:nth-child(7) {
+    white-space: nowrap;
 }
 
 .admin-page #shop .coupon-table-wrap td {
@@ -551,12 +556,22 @@ html[data-theme="dark"] .nav-item.active {
 }
 
 .admin-page #shop .coupon-table-wrap .coupon-actions {
+    display: inline-flex;
     flex-wrap: nowrap;
     align-items: center;
+    gap: 6px;
 }
 
-.admin-page #shop .coupon-table-wrap .coupon-actions .server-button {
+.admin-page #shop .coupon-table-wrap .coupon-actions .server-button,
+.admin-page #shop .coupon-table-wrap .coupon-actions .server-button.small {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 13px;
+    line-height: 1.2;
     white-space: nowrap;
+    word-break: keep-all;
+    flex-shrink: 0;
+    min-width: max-content;
 }
 
 .admin-page .admin-create-user-form {
