@@ -9,8 +9,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -61,33 +64,184 @@ public interface ConfigStore {
             if (file == null || !Files.exists(file)) {
                 return;
             }
-            Deque<SectionFrame> stack = new ArrayDeque<>();
             try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                String rawLine;
-                while ((rawLine = reader.readLine()) != null) {
-                    String stripped = stripInlineComment(rawLine);
-                    String trimmed = stripped.trim();
-                    if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                        continue;
-                    }
-                    int indent = countIndent(rawLine);
-                    int colon = trimmed.indexOf(':');
-                    if (colon <= 0) {
-                        continue;
-                    }
-                    String key = trimmed.substring(0, colon).trim();
-                    String valPart = trimmed.substring(colon + 1).trim();
-                    while (!stack.isEmpty() && stack.peek().indent >= indent) {
-                        stack.pop();
-                    }
-                    String fullPath = buildPath(stack, key);
-                    if (valPart.isEmpty()) {
-                        stack.push(new SectionFrame(indent, key));
-                    } else {
-                        values.put(fullPath, parseScalar(valPart));
+                loadFromReader(reader);
+            }
+        }
+
+        private void loadFromReader(BufferedReader reader) throws IOException {
+            Deque<SectionFrame> stack = new ArrayDeque<>();
+            String rawLine;
+            while ((rawLine = reader.readLine()) != null) {
+                String stripped = stripInlineComment(rawLine);
+                String trimmed = stripped.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                    continue;
+                }
+                int indent = countIndent(rawLine);
+                int colon = trimmed.indexOf(':');
+                if (colon <= 0) {
+                    continue;
+                }
+                String key = trimmed.substring(0, colon).trim();
+                String valPart = trimmed.substring(colon + 1).trim();
+                while (!stack.isEmpty() && stack.peek().indent >= indent) {
+                    stack.pop();
+                }
+                String fullPath = buildPath(stack, key);
+                if (valPart.isEmpty()) {
+                    stack.push(new SectionFrame(indent, key));
+                } else {
+                    values.put(fullPath, parseScalar(valPart));
+                }
+            }
+        }
+
+        /**
+         * 将内置默认模板中新增但当前磁盘 config.yml 缺失的配置项同步补齐至磁盘文件：
+         * - 仅当检测到至少 1 个缺失键时才写盘（幂等，无缺失则不改动原文件）；
+         * - 写盘前自动备份旧配置至 config.yml.bak，并以模板注释与顺序渲染，完整保留用户已有值及额外自定义键；
+         * - missingOverrides 可用于在老版本升级场景下覆盖特定新增键的默认值（例如 v0.2.0 升级沿用 sqlite）。
+         *
+         * @return 本次同步补齐的配置键路径列表（无变更时为空列表）
+         */
+        public List<String> syncMissingDefaults(Path file, String defaultResourcePath,
+                                                Map<String, Object> missingOverrides) throws IOException {
+            if (file == null || !Files.exists(file) || defaultResourcePath == null) {
+                return Collections.emptyList();
+            }
+            List<String> templateLines = new ArrayList<>();
+            YamlFileConfigStore defaults = new YamlFileConfigStore();
+            try (InputStream in = YamlFileConfigStore.class.getResourceAsStream(defaultResourcePath)) {
+                if (in == null) {
+                    return Collections.emptyList();
+                }
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        templateLines.add(line);
                     }
                 }
             }
+            defaults.loadLines(templateLines);
+
+            List<String> addedKeys = new ArrayList<>();
+            for (String key : defaults.values.keySet()) {
+                if (!this.values.containsKey(key)) {
+                    addedKeys.add(key);
+                }
+            }
+            if (addedKeys.isEmpty()) {
+                return Collections.emptyList();
+            }
+
+            Map<String, Object> merged = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : defaults.values.entrySet()) {
+                String key = entry.getKey();
+                if (this.values.containsKey(key)) {
+                    merged.put(key, this.values.get(key));
+                } else if (missingOverrides != null && missingOverrides.containsKey(key)) {
+                    merged.put(key, missingOverrides.get(key));
+                } else {
+                    merged.put(key, entry.getValue());
+                }
+            }
+            Map<String, Object> extras = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : this.values.entrySet()) {
+                if (!defaults.values.containsKey(entry.getKey())) {
+                    extras.put(entry.getKey(), entry.getValue());
+                }
+            }
+
+            StringBuilder out = new StringBuilder();
+            Deque<SectionFrame> stack = new ArrayDeque<>();
+            for (String rawLine : templateLines) {
+                String stripped = stripInlineComment(rawLine);
+                String trimmed = stripped.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                    out.append(rawLine).append('\n');
+                    continue;
+                }
+                int indent = countIndent(rawLine);
+                int colon = trimmed.indexOf(':');
+                if (colon <= 0) {
+                    out.append(rawLine).append('\n');
+                    continue;
+                }
+                String key = trimmed.substring(0, colon).trim();
+                String valPart = trimmed.substring(colon + 1).trim();
+                while (!stack.isEmpty() && stack.peek().indent >= indent) {
+                    stack.pop();
+                }
+                String fullPath = buildPath(stack, key);
+                if (valPart.isEmpty()) {
+                    stack.push(new SectionFrame(indent, key));
+                    out.append(rawLine).append('\n');
+                } else {
+                    Object val = merged.get(fullPath);
+                    for (int i = 0; i < indent; i++) {
+                        out.append(' ');
+                    }
+                    out.append(key).append(": ").append(formatScalar(val)).append('\n');
+                }
+            }
+            if (!extras.isEmpty()) {
+                out.append("\n# 保留的自定义/旧版配置项\n");
+                Map<String, Object> extraRoot = new LinkedHashMap<>();
+                for (Map.Entry<String, Object> entry : extras.entrySet()) {
+                    insertNested(extraRoot, entry.getKey().split("\\."), 0, entry.getValue());
+                }
+                writeMap(out, extraRoot, 0);
+            }
+
+            Path bak = file.resolveSibling(file.getFileName().toString() + ".bak");
+            Files.copy(file, bak, StandardCopyOption.REPLACE_EXISTING);
+
+            Path tmp = file.resolveSibling(file.getFileName().toString() + ".tmp");
+            Files.write(tmp, out.toString().getBytes(StandardCharsets.UTF_8));
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+
+            this.values.clear();
+            this.values.putAll(merged);
+            this.values.putAll(extras);
+            return addedKeys;
+        }
+
+        private void loadLines(List<String> lines) {
+            values.clear();
+            Deque<SectionFrame> stack = new ArrayDeque<>();
+            for (String rawLine : lines) {
+                String stripped = stripInlineComment(rawLine);
+                String trimmed = stripped.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                    continue;
+                }
+                int indent = countIndent(rawLine);
+                int colon = trimmed.indexOf(':');
+                if (colon <= 0) {
+                    continue;
+                }
+                String key = trimmed.substring(0, colon).trim();
+                String valPart = trimmed.substring(colon + 1).trim();
+                while (!stack.isEmpty() && stack.peek().indent >= indent) {
+                    stack.pop();
+                }
+                String fullPath = buildPath(stack, key);
+                if (valPart.isEmpty()) {
+                    stack.push(new SectionFrame(indent, key));
+                } else {
+                    values.put(fullPath, parseScalar(valPart));
+                }
+            }
+        }
+
+        private static String formatScalar(Object val) {
+            if (val instanceof Boolean || val instanceof Number) {
+                return String.valueOf(val);
+            }
+            String s = val == null ? "" : String.valueOf(val);
+            s = s.replace("\\", "\\\\").replace("\"", "\\\"");
+            return "\"" + s + "\"";
         }
 
         public void save(Path file) throws IOException {

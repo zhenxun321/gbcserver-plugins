@@ -53,7 +53,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Mod("gbcserverplugin")
 public final class GBCServerForge1201Mod implements PortablePlatform {
-    private static final String PLUGIN_VERSION = "0.3.0";
+    private static final String PLUGIN_VERSION = "0.3.1";
     private static final Logger LOGGER = LoggerFactory.getLogger("GBCServerPlugin");
 
     private final Path configDir = FMLPaths.CONFIGDIR.get().resolve("gbcserverplugin");

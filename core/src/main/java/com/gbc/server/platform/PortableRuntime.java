@@ -64,6 +64,17 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
             Path dataDir = platform.getDataDirectory();
             this.configFile = dataDir.resolve("config.yml");
             this.configStore = ConfigStore.YamlFileConfigStore.loadOrCreate(configFile, "/default-config.yml");
+            PluginSettings initialSettings = PluginSettings.fromConfig(configStore);
+            Map<String, Object> syncOverrides = StorageFactory.buildConfigSyncOverrides(dataDir.toFile(), initialSettings);
+            List<String> syncedKeys = configStore.syncMissingDefaults(configFile, "/default-config.yml", syncOverrides);
+            if (!syncedKeys.isEmpty()) {
+                platform.logInfo("检测到版本升级，已自动向 config.yml 补齐 " + syncedKeys.size()
+                        + " 个新增配置项（旧配置已备份至 config.yml.bak）: " + String.join(", ", syncedKeys));
+                if ("sqlite".equals(syncOverrides.get("database.type"))) {
+                    platform.logInfo("检测到已有 SQLite 数据库 (" + initialSettings.databaseFilename
+                            + ")，已在 config.yml 中保留 database.type: sqlite 以保护旧数据。");
+                }
+            }
             PluginSettings settings = PluginSettings.fromConfig(configStore);
 
             this.repository = StorageFactory.open(dataDir.toFile(), settings, julLogger);

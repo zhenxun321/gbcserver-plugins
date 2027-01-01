@@ -8,7 +8,7 @@
     {
       "id": "gbcserverplugin",
       "name": "GBCServerPlugin",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "entrypoint": "com.gbc.server.sponge14.GBCServerSponge14Plugin",
       "description": "SpongeAPI 14 (MC 1.21.4, Java 21) all-in-one portable GBC server plugin.",
       "contributors": [

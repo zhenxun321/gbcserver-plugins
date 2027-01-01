@@ -3,6 +3,7 @@ package com.gbc.server;
 import com.gbc.server.command.CouponCommand;
 import com.gbc.server.command.GbcCommand;
 import com.gbc.server.config.BukkitConfigAdapter;
+import com.gbc.server.config.ConfigStore;
 import com.gbc.server.config.PluginSettings;
 import com.gbc.server.gui.ShopGuiManager;
 import com.gbc.server.listener.PlayerEventListener;
@@ -18,10 +19,12 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
 
 /**
@@ -44,6 +47,7 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        syncConfigWithDefaults();
         reloadConfig();
 
         this.scheduler = new SchedulerCompat(this);
@@ -124,6 +128,30 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
             repository.close();
         }
         getLogger().info("GBCServerPlugin 已停用。");
+    }
+
+    private void syncConfigWithDefaults() {
+        File configFile = new File(getDataFolder(), "config.yml");
+        if (!configFile.isFile()) {
+            return;
+        }
+        try {
+            ConfigStore.YamlFileConfigStore rawDisk = new ConfigStore.YamlFileConfigStore();
+            rawDisk.load(configFile.toPath());
+            PluginSettings initialSettings = PluginSettings.fromConfig(rawDisk);
+            Map<String, Object> syncOverrides = StorageFactory.buildConfigSyncOverrides(getDataFolder(), initialSettings);
+            List<String> syncedKeys = rawDisk.syncMissingDefaults(configFile.toPath(), "/default-config.yml", syncOverrides);
+            if (!syncedKeys.isEmpty()) {
+                getLogger().info("检测到版本升级，已自动向 config.yml 补齐 " + syncedKeys.size()
+                        + " 个新增配置项（旧配置已备份至 config.yml.bak）: " + String.join(", ", syncedKeys));
+                if ("sqlite".equals(syncOverrides.get("database.type"))) {
+                    getLogger().info("检测到已有 SQLite 数据库 (" + initialSettings.databaseFilename
+                            + ")，已在 config.yml 中保留 database.type: sqlite 以保护旧数据。");
+                }
+            }
+        } catch (IOException ex) {
+            getLogger().log(Level.WARNING, "自动同步 config.yml 新增配置项失败，将继续使用现有配置。", ex);
+        }
     }
 
     public GbcRepository getRepository() {

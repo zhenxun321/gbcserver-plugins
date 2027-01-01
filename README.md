@@ -16,19 +16,19 @@ GBCServerPlugin 将白名单授权、玩家网页门户、Web 管理后台以及
 - **安全与并发加固**：bcrypt 密码哈希、独立隔离的 HttpOnly/SameSite Cookie 会话、同源 CSRF 与 CSP 防护、按 IP 防爆破锁定、反代头防抢注初始化、线程安全状态快照与发货防重入锁
 - **全平台与高低版本兼容**：按兼容边界提供 **9 个独立发行 JAR**，完整覆盖 Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**（`1.8.8` – `26.4.1`）、**Sponge**（API 7 / 8 / 14）以及 **Fabric / Forge / NeoForge**（`1.20.1` / `1.21.1`），支持 Geyser/Floodgate 基岩版前缀与子路径反向代理
 
-## 支持平台与发行版矩阵（v0.3.0）
+## 支持平台与发行版矩阵（v0.3.1）
 
 | 发行 JAR（`target/dist/`） | 适用服务端 | 支持 MC 版本 | Java 要求 | 存放目录 / 数据目录 |
 | --- | --- | --- | --- | --- |
-| `GBCServerPlugin-0.3.0-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.3.0-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper（Legacy） | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.3.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla（API 7.4） | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla（API 8.2） | `1.16.5` | Java 8 – 17 | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla（API 14） | `1.21.4` | Java 21+ | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.0-fabric-1.20.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.0-fabric-1.21.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.0-forge-1.20.1.jar` | Forge（`47.x`，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.0-neoforge-1.21.1.jar` | NeoForge（`21.1.x`，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.1-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.3.1-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper（Legacy） | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.3.1-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla（API 7.4） | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.1-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla（API 8.2） | `1.16.5` | Java 8 – 17 | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.1-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla（API 14） | `1.21.4` | Java 21+ | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.1-fabric-1.20.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.1-fabric-1.21.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.1-forge-1.20.1.jar` | Forge（`47.x`，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.1-neoforge-1.21.1.jar` | NeoForge（`21.1.x`，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
 
 > **说明**：全部 9 个发行版均默认采用**零依赖多文件原子 JSON 存储**（`data/` 目录，写入前落临时文件 + `fsync` + `.bak` 自动恢复），**单包体积均仅约 400 KB**；不再内置 13 MB 的 `sqlite-jdbc`。如需使用 SQLite，可在 `config.yml` 设置 `database.type: "sqlite"`（Bukkit 系直接复用服务端内置驱动，Sponge/Mod 系将 `sqlite-jdbc-*.jar` 放入 `libs/` 或开启 `database.sqlite.auto-download: true`），并支持 `/gbc admin db migrate <json|sqlite>` 无损互迁。
 

@@ -5,7 +5,7 @@
     <parent>
         <groupId>com.gbc</groupId>
         <artifactId>gbc-server-plugin-parent</artifactId>
-        <version>0.3.0</version>
+        <version>0.3.1</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 

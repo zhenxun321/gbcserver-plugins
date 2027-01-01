@@ -38,13 +38,14 @@ English: Drop `GBCServerPlugin-<version>.jar` into `plugins/` and start the serv
 
 | 路径 | 用途 |
 | --- | --- |
-| `config.yml` | 插件配置文件（在 `/admin` 修改功能与配置会自动写回并热生效） |
-| `gbcserver.db` | SQLite 主数据库（自动启用 `WAL` 模式、`foreign_keys = ON` 与单锁串行化事务） |
-| `gbcserver.db-wal`、`gbcserver.db-shm` | SQLite WAL 运行时日志与共享内存文件（停服后自动合并） |
+| `config.yml` | 插件配置文件（版本升级启动时会自动补齐新增配置项并备份旧配置至 `config.yml.bak`；在 `/admin` 修改功能与配置会自动写回并热生效） |
+| `data/` | 默认零依赖多文件原子 JSON 数据目录，包含 `users.json`、`shop_items.json`、`coupons.json`、`pending_deliveries.json`、`admin.json`（及对应的 `.bak` 自动恢复备份） |
+| `libs/` | 可选 SQLite 模式下外置 `sqlite-jdbc-*.jar` 驱动扫描与自动下载目录 |
+| `gbcserver.db`（可选） | SQLite 模式主数据库（自动启用 `WAL` 模式、`foreign_keys = ON` 与单锁串行化事务）；运行时同时存在 `gbcserver.db-wal` / `gbcserver.db-shm` |
 
-SQLite 数据库包含以下核心表：`users`、`sign_accounts`、`sign_history`、`shop_items`、`coupons`、`coupon_items`、`coupon_usages`、`pending_deliveries`、`admin_users`。**请勿在服运行时直接手工修改 SQLite 文件**；所有用户、积分、商品、兑换码与白名单操作均应通过游戏内指令或 Web 管理后台完成。
+**请勿在服运行时直接手工修改 `data/*.json` 或 SQLite 文件**；所有用户、积分、商品、兑换码与白名单操作均应通过游戏内指令或 Web 管理后台完成。
 
-English: Runtime files reside in `plugins/GBCServerPlugin/` (`config.yml` and SQLite WAL database `gbcserver.db`). Do not edit the SQLite file manually while the server is running; use in-game commands or `/admin` instead.
+English: Runtime files reside in `plugins/GBCServerPlugin/` (Bukkit) or `config/gbcserverplugin/` (Sponge / Fabric / Forge / NeoForge): `config.yml` (upgraded versions automatically sync newly added options while backing up `config.yml.bak`), the default atomic JSON storage directory `data/` (`users.json`, `shop_items.json`, `coupons.json`, `pending_deliveries.json`, `admin.json`), optional external driver directory `libs/`, and optional SQLite WAL database `gbcserver.db`. Do not edit storage files manually while the server is running; use in-game commands or `/admin` instead.
 
 ## `config.yml` 全量配置参考 / Configuration Reference
 

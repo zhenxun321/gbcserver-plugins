@@ -4,6 +4,8 @@ import com.gbc.server.config.PluginSettings;
 
 import java.io.File;
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.Map;
 import java.util.logging.Logger;
 
 /**
@@ -48,6 +50,19 @@ public final class StorageFactory {
             return PluginSettings.DatabaseType.SQLITE;
         }
         return settings.databaseType;
+    }
+
+    /**
+     * 为 config.yml 自动升级补齐生成兼容覆盖映射：
+     * 若老版本升级检测到非空 gbcserver.db 且旧配置未显式设置 database.type，
+     * 补齐配置时将 database.type 固定写入 "sqlite"，避免被默认 "json" 覆盖而丢失老库识别。
+     */
+    public static Map<String, Object> buildConfigSyncOverrides(File dataDir, PluginSettings settings) {
+        if (!settings.databaseTypeExplicit
+                && resolveEffectiveType(dataDir, settings) == PluginSettings.DatabaseType.SQLITE) {
+            return Collections.<String, Object>singletonMap("database.type", "sqlite");
+        }
+        return Collections.emptyMap();
     }
 
     public static GbcRepository open(File dataDir, PluginSettings settings, Logger logger) throws SQLException {
