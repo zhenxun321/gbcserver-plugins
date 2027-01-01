@@ -347,4 +347,37 @@ public final class Models {
             return obj;
         }
     }
+
+    public static final class OverviewStats {
+        public final int totalUsers;
+        public final int activeUsers;
+        public final int inactiveUsers;
+        public final int bannedUsers;
+        public final int shopItemsCount;
+        public final int couponsCount;
+        public final int pendingDeliveriesCount;
+
+        public OverviewStats(int totalUsers, int activeUsers, int inactiveUsers, int bannedUsers,
+                             int shopItemsCount, int couponsCount, int pendingDeliveriesCount) {
+            this.totalUsers = totalUsers;
+            this.activeUsers = activeUsers;
+            this.inactiveUsers = inactiveUsers;
+            this.bannedUsers = bannedUsers;
+            this.shopItemsCount = shopItemsCount;
+            this.couponsCount = couponsCount;
+            this.pendingDeliveriesCount = pendingDeliveriesCount;
+        }
+
+        public JSONObject toJson() {
+            JSONObject obj = new JSONObject();
+            obj.put("totalUsers", totalUsers);
+            obj.put("activeUsers", activeUsers);
+            obj.put("inactiveUsers", inactiveUsers);
+            obj.put("bannedUsers", bannedUsers);
+            obj.put("shopItemsCount", shopItemsCount);
+            obj.put("couponsCount", couponsCount);
+            obj.put("pendingDeliveriesCount", pendingDeliveriesCount);
+            return obj;
+        }
+    }
 }

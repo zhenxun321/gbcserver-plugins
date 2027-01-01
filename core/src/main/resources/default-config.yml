@@ -71,6 +71,8 @@ web:
   admin-path: "/admin"
   # 是否允许玩家在 Web 页面自助注册账号
   allow-registration: true
+  # 玩家自助注册后是否需要管理员激活才能登录（默认 true）
+  require-activation: true
   # 玩家会话有效期（小时）
   player-session-hours: 168
   # 管理员会话有效期（小时）
@@ -81,3 +83,12 @@ web:
   security:
     max-failed-attempts: 8
     lockout-minutes: 10
+
+# 系统公告配置（玩家端右上角铃铛与弹窗展示，可在 Web 管理端热编辑）
+announcement:
+  enabled: false
+  # 公告级别：info（普通通知）/ warning（维护提醒）/ important（重要公告）
+  level: "info"
+  title: "系统公告"
+  content: ""
+

@@ -54,6 +54,12 @@ public interface GbcRepository extends AutoCloseable {
 
     List<Models.UserProfile> listUsersPage(int limit, int offset) throws SQLException;
 
+    int countUsersFiltered(String query, String status) throws SQLException;
+
+    List<Models.UserProfile> listUsersFiltered(String query, String status, int limit, int offset) throws SQLException;
+
+    Models.OverviewStats getOverviewStats() throws SQLException;
+
     boolean updateUserStatus(String trimmedName, String nameKey, String offlineUuid,
                              String safeStatus, boolean canAutoCreateActive,
                              long now, String nowIso) throws SQLException;
@@ -77,6 +83,9 @@ public interface GbcRepository extends AutoCloseable {
 
     Models.ShopItem addShopItem(String id, String name, String itemId, int amount,
                                 int points, Integer stock, String description, String nowIso) throws SQLException;
+
+    Models.ShopItem updateShopItem(String id, String name, String itemId, int amount,
+                                   int points, Integer stock, String description, String nowIso) throws SQLException;
 
     boolean deleteShopItem(String itemIdKey) throws SQLException;
 

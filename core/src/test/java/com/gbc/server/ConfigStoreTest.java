@@ -26,18 +26,21 @@ public class ConfigStoreTest {
         assertEquals(PluginSettings.WhitelistMode.WEB_AUTH, defaults.whitelistMode);
         assertTrue(defaults.webEnabled);
         assertFalse(defaults.shopEnabled);
+        assertTrue(defaults.webRequireActivation);
         assertEquals(8080, defaults.webPort);
 
         JSONObject patch = new JSONObject();
         patch.put("serverName", "Sponge Test Server");
         patch.put("shopEnabled", true);
         patch.put("signBasePoints", 25);
+        patch.put("requireActivation", false);
         PluginSettings updated = PluginSettings.applyWebPatch(store, patch);
         store.save(cfgFile);
 
         assertEquals("Sponge Test Server", updated.serverName);
         assertTrue(updated.shopEnabled);
         assertEquals(25, updated.signBasePoints);
+        assertFalse(updated.webRequireActivation);
 
         ConfigStore.YamlFileConfigStore reloaded = new ConfigStore.YamlFileConfigStore();
         reloaded.load(cfgFile);
@@ -45,6 +48,7 @@ public class ConfigStoreTest {
         assertEquals("Sponge Test Server", afterReload.serverName);
         assertTrue(afterReload.shopEnabled);
         assertEquals(25, afterReload.signBasePoints);
+        assertFalse(afterReload.webRequireActivation);
         assertEquals(8080, afterReload.webPort);
     }
 
@@ -127,5 +131,36 @@ public class ConfigStoreTest {
         assertEquals("Fresh Upgrade", after.serverName);
         assertEquals(PluginSettings.DatabaseType.JSON, after.databaseType);
         assertTrue(after.databaseTypeExplicit);
+        assertTrue(synced.contains("announcement.enabled"));
+        assertTrue(synced.contains("announcement.level"));
+        assertFalse(after.announcementEnabled);
+        assertEquals("info", after.announcementLevel);
+    }
+
+    @Test
+    public void testAnnouncementWebPatchAndPublicConfig() throws Exception {
+        Path tmpDir = Files.createTempDirectory("gbc-server-announcement-test");
+        Path cfgFile = tmpDir.resolve("config.yml");
+        ConfigStore.YamlFileConfigStore store =
+                ConfigStore.YamlFileConfigStore.loadOrCreate(cfgFile, "/default-config.yml");
+
+        JSONObject patch = new JSONObject();
+        patch.put("announcementEnabled", true);
+        patch.put("announcementLevel", "WARNING");
+        patch.put("announcementTitle", "维护公告");
+        patch.put("announcementContent", "今晚 23:00 维护 10 分钟");
+        PluginSettings updated = PluginSettings.applyWebPatch(store, patch);
+        store.save(cfgFile);
+
+        assertTrue(updated.announcementEnabled);
+        assertEquals("warning", updated.announcementLevel);
+        assertEquals("维护公告", updated.announcementTitle);
+        assertEquals("今晚 23:00 维护 10 分钟", updated.announcementContent);
+
+        JSONObject pub = updated.toPublicConfigJson();
+        assertTrue(pub.has("announcement"));
+        assertTrue(pub.getJSONObject("announcement").getBoolean("enabled"));
+        assertEquals("warning", pub.getJSONObject("announcement").getString("level"));
+        assertEquals("维护公告", pub.getJSONObject("announcement").getString("title"));
     }
 }

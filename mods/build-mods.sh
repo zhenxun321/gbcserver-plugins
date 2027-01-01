@@ -38,7 +38,7 @@ for MOD in fabric-1.20.1 fabric-1.21.1 forge-1.20.1 neoforge-1.21.1; do
   echo ""
   echo "========== Building $MOD =========="
   "$GRADLE_BIN" -p "$SCRIPT_DIR/$MOD" --no-daemon build
-  JAR_NAME="GBCServerPlugin-0.3.1-$MOD.jar"
+  JAR_NAME="GBCServerPlugin-0.4.0-$MOD.jar"
   JAR_PATH="$SCRIPT_DIR/$MOD/build/libs/$JAR_NAME"
   if [ ! -f "$JAR_PATH" ]; then
     echo "未找到预期构建产物: $JAR_PATH" >&2

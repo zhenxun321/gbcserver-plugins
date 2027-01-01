@@ -43,12 +43,12 @@ import java.util.concurrent.TimeUnit;
 @Plugin(
         id = "gbcserverplugin",
         name = "GBCServerPlugin",
-        version = "0.3.1",
+        version = "0.4.0",
         description = "SpongeAPI 7 (MC 1.12.2) all-in-one portable GBC server plugin.",
         authors = {"GBC_Team"}
 )
 public final class GBCServerSponge7Plugin implements PortablePlatform {
-    private static final String PLUGIN_VERSION = "0.3.1";
+    private static final String PLUGIN_VERSION = "0.4.0";
 
     @Inject
     private Logger logger;

@@ -16,19 +16,19 @@ GBCServerPlugin bundles whitelist authorization, a player Web portal, an adminis
 - **Hardened Security & Concurrency**: bcrypt password hashing, isolated HttpOnly/SameSite Cookie sessions, same-origin CSRF and CSP headers, per-IP brute-force lockout, reverse-proxy anti-hijack setup guard, thread-safe status snapshots, and re-entrancy-safe delivery locking
 - **Full Platform & MC Version Coverage**: Distributed as **9 dedicated edition JARs** covering Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** (`1.8.8` – `26.4.1`), **Sponge** (API 7 / 8 / 14), and **Fabric / Forge / NeoForge** (`1.20.1` / `1.21.1`), with Geyser/Floodgate Bedrock prefix and subpath reverse-proxy support
 
-## Supported Platforms & Edition Matrix (v0.3.1)
+## Supported Platforms & Edition Matrix (v0.4.0)
 
 | Edition JAR (`target/dist/`) | Target Server / Loader | Minecraft Versions | Java Requirement | Install / Data Path |
 | --- | --- | --- | --- | --- |
-| `GBCServerPlugin-0.3.1-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.3.1-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper (Legacy) | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.3.1-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla (API 7.4) | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla (API 8.2) | `1.16.5` | Java 8 – 17 | `mods/` or `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla (API 14) | `1.21.4` | Java 21+ | `mods/` or `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-fabric-1.20.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-fabric-1.21.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-forge-1.20.1.jar` | Forge (`47.x`, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-neoforge-1.21.1.jar` | NeoForge (`21.1.x`, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.4.0-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper (Legacy) | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.4.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla (API 7.4) | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla (API 8.2) | `1.16.5` | Java 8 – 17 | `mods/` or `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla (API 14) | `1.21.4` | Java 21+ | `mods/` or `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-fabric-1.20.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-fabric-1.21.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-forge-1.20.1.jar` | Forge (`47.x`, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-neoforge-1.21.1.jar` | NeoForge (`21.1.x`, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
 
 > **Note**: All 9 editions default to **zero-dependency multi-file atomic JSON storage** (`data/` directory with `tmp -> fsync -> .bak` atomic replace & crash recovery), keeping every edition JAR around **~400 KB** without bundling the 13 MB `sqlite-jdbc` driver. SQLite remains available as an optional backend (`database.type: "sqlite"` — Bukkit editions reuse the server-bundled driver, while Sponge/Mod editions load `libs/sqlite-jdbc-*.jar` or support opt-in `database.sqlite.auto-download: true` with SHA-256 verification), with lossless `/gbc admin db migrate <json|sqlite>` support.
 

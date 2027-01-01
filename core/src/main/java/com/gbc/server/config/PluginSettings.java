@@ -81,11 +81,17 @@ public final class PluginSettings {
     public final int webPort;
     public final String webAdminPath;
     public final boolean webAllowRegistration;
+    public final boolean webRequireActivation;
     public final long webPlayerSessionMs;
     public final long webAdminSessionMs;
     public final boolean webTrustProxyHeaders;
     public final int webMaxFailedAttempts;
     public final long webLockoutMs;
+
+    public final boolean announcementEnabled;
+    public final String announcementLevel;
+    public final String announcementTitle;
+    public final String announcementContent;
 
     private PluginSettings(
             String serverName,
@@ -115,11 +121,16 @@ public final class PluginSettings {
             int webPort,
             String webAdminPath,
             boolean webAllowRegistration,
+            boolean webRequireActivation,
             long webPlayerSessionMs,
             long webAdminSessionMs,
             boolean webTrustProxyHeaders,
             int webMaxFailedAttempts,
-            long webLockoutMs
+            long webLockoutMs,
+            boolean announcementEnabled,
+            String announcementLevel,
+            String announcementTitle,
+            String announcementContent
     ) {
         this.serverName = serverName;
         this.databaseType = databaseType;
@@ -148,11 +159,16 @@ public final class PluginSettings {
         this.webPort = webPort;
         this.webAdminPath = webAdminPath;
         this.webAllowRegistration = webAllowRegistration;
+        this.webRequireActivation = webRequireActivation;
         this.webPlayerSessionMs = webPlayerSessionMs;
         this.webAdminSessionMs = webAdminSessionMs;
         this.webTrustProxyHeaders = webTrustProxyHeaders;
         this.webMaxFailedAttempts = webMaxFailedAttempts;
         this.webLockoutMs = webLockoutMs;
+        this.announcementEnabled = announcementEnabled;
+        this.announcementLevel = announcementLevel;
+        this.announcementTitle = announcementTitle;
+        this.announcementContent = announcementContent;
     }
 
     public static PluginSettings fromConfig(ConfigStore config) {
@@ -189,11 +205,18 @@ public final class PluginSettings {
         int port = clampInt(config.getInt("web.port", 8080), 1, 65535);
         String adminPath = normalizeAdminPath(config.getString("web.admin-path", "/admin"));
         boolean allowReg = config.getBoolean("web.allow-registration", true);
+        boolean requireActivation = config.getBoolean("web.require-activation", true);
         long playerSessHours = clampLong(config.getLong("web.player-session-hours", 168L), 1L, 24L * 90L);
         long adminSessHours = clampLong(config.getLong("web.admin-session-hours", 12L), 1L, 24L * 30L);
         boolean trustProxy = config.getBoolean("web.trust-proxy-headers", false);
         int maxFailed = clampInt(config.getInt("web.security.max-failed-attempts", 8), 3, 100);
         long lockoutMins = clampLong(config.getLong("web.security.lockout-minutes", 10L), 1L, 1440L);
+
+        boolean announcementEnabled = config.getBoolean("announcement.enabled", false);
+        String announcementLevel = normalizeAnnouncementLevel(config.getString("announcement.level", "info"));
+        String announcementTitle = safeString(config.getString("announcement.title"), "系统公告");
+        String announcementContent = config.getString("announcement.content", "");
+        announcementContent = announcementContent == null ? "" : announcementContent.trim();
 
         return new PluginSettings(
                 serverName,
@@ -223,11 +246,16 @@ public final class PluginSettings {
                 port,
                 adminPath,
                 allowReg,
+                requireActivation,
                 playerSessHours * 3600_000L,
                 adminSessHours * 3600_000L,
                 trustProxy,
                 maxFailed,
-                lockoutMins * 60_000L
+                lockoutMins * 60_000L,
+                announcementEnabled,
+                announcementLevel,
+                announcementTitle,
+                announcementContent
         );
     }
 
@@ -260,11 +288,16 @@ public final class PluginSettings {
                 8080,
                 "/admin",
                 true,
+                true,
                 168L * 3600_000L,
                 12L * 3600_000L,
                 false,
                 8,
-                10L * 60_000L
+                10L * 60_000L,
+                false,
+                "info",
+                "系统公告",
+                ""
         );
     }
 
@@ -285,6 +318,32 @@ public final class PluginSettings {
         obj.put("couponEnabled", couponEnabled);
         obj.put("leaderboardEnabled", leaderboardEnabled);
         obj.put("allowRegistration", webAllowRegistration);
+        obj.put("requireActivation", webRequireActivation);
+        obj.put("announcementEnabled", announcementEnabled);
+        obj.put("announcementLevel", announcementLevel);
+        obj.put("announcementTitle", announcementTitle);
+        obj.put("announcementContent", announcementContent);
+        return obj;
+    }
+
+    public JSONObject toPublicConfigJson() {
+        JSONObject obj = new JSONObject();
+        obj.put("serverName", serverName);
+        obj.put("whitelistMode", whitelistMode.name().toLowerCase(Locale.ROOT));
+        obj.put("webAuthWindowMinutes", webAuthWindowMs / 60_000L);
+        obj.put("floodgatePrefix", floodgatePrefix);
+        obj.put("allowRegistration", webAllowRegistration);
+        obj.put("requireActivation", webRequireActivation);
+        obj.put("signInEnabled", signInEnabled);
+        obj.put("shopEnabled", shopEnabled);
+        obj.put("couponEnabled", couponEnabled);
+        obj.put("leaderboardEnabled", leaderboardEnabled);
+        JSONObject ann = new JSONObject();
+        ann.put("enabled", announcementEnabled && !announcementContent.isEmpty());
+        ann.put("level", announcementLevel);
+        ann.put("title", announcementTitle);
+        ann.put("content", announcementContent);
+        obj.put("announcement", ann);
         return obj;
     }
 
@@ -336,7 +395,45 @@ public final class PluginSettings {
         if (patch.has("allowRegistration")) {
             config.set("web.allow-registration", patch.optBoolean("allowRegistration", true));
         }
+        if (patch.has("requireActivation")) {
+            config.set("web.require-activation", patch.optBoolean("requireActivation", true));
+        }
+        if (patch.has("announcementEnabled")) {
+            config.set("announcement.enabled", patch.optBoolean("announcementEnabled", false));
+        }
+        if (patch.has("announcementLevel")) {
+            config.set("announcement.level", normalizeAnnouncementLevel(patch.optString("announcementLevel", "info")));
+        }
+        if (patch.has("announcementTitle")) {
+            String title = safeString(patch.optString("announcementTitle", ""), "系统公告");
+            if (title.length() > 80) {
+                title = title.substring(0, 80);
+            }
+            config.set("announcement.title", title);
+        }
+        if (patch.has("announcementContent")) {
+            String content = patch.optString("announcementContent", "");
+            content = content == null ? "" : content.trim();
+            if (content.length() > 2000) {
+                content = content.substring(0, 2000);
+            }
+            config.set("announcement.content", content);
+        }
         return fromConfig(config);
+    }
+
+    private static String normalizeAnnouncementLevel(String raw) {
+        if (raw == null) {
+            return "info";
+        }
+        String v = raw.trim().toLowerCase(Locale.ROOT);
+        if ("warning".equals(v) || "warn".equals(v)) {
+            return "warning";
+        }
+        if ("important".equals(v) || "danger".equals(v) || "error".equals(v)) {
+            return "important";
+        }
+        return "info";
     }
 
     private static String sanitizeFloodgatePrefix(String raw) {

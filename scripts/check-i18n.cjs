@@ -285,8 +285,12 @@ const ignoredExact = new Set([
 ]);
 
 const targets = [
-  { file: 'index.html', scope: 'player' },
-  { file: 'admin.html', scope: 'admin' },
+  { file: 'index.html', scope: 'player', type: 'html' },
+  { file: 'player.js', scope: 'player', type: 'js' },
+  { file: 'theme.js', scope: 'player', type: 'js' },
+  { file: 'interaction-effects.js', scope: 'player', type: 'js' },
+  { file: 'admin.html', scope: 'admin', type: 'html' },
+  { file: 'admin.js', scope: 'admin', type: 'js' },
 ];
 
 let totalMissing = 0;
@@ -294,8 +298,10 @@ for (const target of targets) {
   const fullPath = path.join(webDir, target.file);
   if (!fs.existsSync(fullPath)) continue;
   const content = fs.readFileSync(fullPath, 'utf8');
-  const htmlStrings = extractHtmlStrings(content);
-  const jsStrings = extractJsStrings(extractInlineScripts(content));
+  const htmlStrings = target.type === 'html' ? extractHtmlStrings(content) : [];
+  const jsStrings = target.type === 'html'
+    ? extractJsStrings(extractInlineScripts(content))
+    : extractJsStrings(content);
   const extracted = [...new Set([...htmlStrings, ...jsStrings])];
   const dict = target.scope === 'player' ? playerDict : allDict;
   const matchers = target.scope === 'player' ? playerMatchers : allMatchers;

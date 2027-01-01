@@ -1,0 +1,1658 @@
+html,
+body {
+    min-width: 320px;
+    max-width: 100%;
+}
+
+body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.65;
+    overflow-x: clip;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+    letter-spacing: 0;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary,
+[role="button"] {
+    touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+img,
+svg,
+canvas,
+video {
+    max-width: 100%;
+}
+
+html .system-page .login-container {
+    position: relative;
+    isolation: isolate;
+    overflow-x: clip;
+    min-height: 100vh;
+    min-height: 100svh;
+    height: auto;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: max(88px, calc(env(safe-area-inset-top) + 76px)) 20px max(24px, env(safe-area-inset-bottom));
+    background: var(--page);
+}
+
+.system-page .login-card::before {
+    display: block;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    border-radius: 0;
+    background: var(--miku);
+    pointer-events: none;
+}
+
+.system-page .login-card::after {
+    display: none;
+}
+
+.system-page .login-decoration {
+    display: block;
+    z-index: 0;
+}
+
+html .system-page .login-container::before {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    height: auto;
+    background:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: linear-gradient(transparent, #000 18%, #000 68%, transparent 98%);
+    pointer-events: none;
+}
+
+.system-page .login-toolbar {
+    top: max(16px, env(safe-area-inset-top));
+    right: max(20px, env(safe-area-inset-right));
+    left: max(20px, env(safe-area-inset-left));
+    z-index: 2;
+}
+
+.system-page .back-home,
+.system-page .login-theme-button,
+.system-page .language-toggle,
+.system-page .theme-button {
+    min-height: 40px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
+.system-page .back-home {
+    padding-inline: 12px;
+    text-decoration: none;
+}
+
+.system-page .back-home:hover,
+.system-page .login-theme-button:hover,
+.system-page .language-toggle:hover,
+.system-page .theme-button:hover {
+    border-color: var(--border-miku);
+    background: var(--miku-tint);
+    color: var(--miku-ink);
+}
+
+html .system-page .login-card {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 440px);
+    min-width: 0;
+    padding: clamp(24px, 6vw, 36px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    backdrop-filter: none;
+    animation-duration: 250ms;
+}
+
+html[data-theme="dark"] .system-page .login-card {
+    box-shadow: var(--shadow-raised);
+}
+
+.system-page .login-logo {
+    margin-bottom: 24px;
+}
+
+html .system-page .login-logo-image {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: none;
+}
+
+html .system-page .login-logo-kicker {
+    margin-bottom: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--miku-ink);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.system-page .login-logo h1,
+.system-page .login-logo h2 {
+    margin: 0;
+    color: var(--ink-strong);
+    font-size: var(--type-headline);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.system-page .login-logo p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.system-page .login-form {
+    min-width: 0;
+    gap: 16px;
+}
+
+.system-page .group {
+    min-width: 0;
+}
+
+.system-page .group .input,
+.system-page .input-group input,
+.system-page .input-group select,
+.system-page .shop-filter input,
+.system-page .shop-filter select,
+.system-page .email-edit-input,
+.admin-page .admin-field input:not([type="checkbox"]):not([type="radio"]),
+.admin-page .admin-field select,
+.admin-page .status-list-control input {
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink-strong);
+    box-shadow: none;
+}
+
+.system-page .group .input:focus,
+.system-page .input-group input:focus,
+.system-page .input-group select:focus,
+.system-page .shop-filter input:focus,
+.system-page .shop-filter select:focus,
+.system-page .email-edit-input:focus,
+.admin-page .admin-field input:not([type="checkbox"]):not([type="radio"]):focus,
+.admin-page .admin-field select:focus,
+.admin-page .status-list-control input:focus {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.system-page select {
+    appearance: none;
+    padding-inline: 12px 38px;
+    background-image:
+        linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position:
+        calc(100% - 17px) 50%,
+        calc(100% - 12px) 50%;
+    background-repeat: no-repeat;
+    background-size: 5px 5px;
+    cursor: pointer;
+}
+
+.system-page select option {
+    background: var(--surface);
+    color: var(--ink-strong);
+}
+
+.system-page [hidden],
+.admin-page [hidden] {
+    display: none !important;
+}
+
+.system-page .group > label {
+    color: var(--muted);
+}
+
+.system-page .field-icon,
+.system-page .password-toggle {
+    color: var(--muted);
+}
+
+.system-page .login-button,
+.system-page .action-button,
+.system-page .server-button,
+.system-page .upload-button,
+.admin-page .admin-button,
+.admin-page .admin-back,
+.admin-page .admin-theme-toggle {
+    min-height: 40px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink-strong);
+    box-shadow: none;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-decoration: none;
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.system-page .login-button,
+.system-page .action-button.primary,
+.system-page .server-button.primary,
+.system-page .upload-button,
+.admin-page .admin-button.primary {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+}
+
+.system-page .login-button:hover,
+.system-page .action-button:hover,
+.system-page .server-button:hover,
+.system-page .upload-button:hover,
+.admin-page .admin-button:hover,
+.admin-page .admin-back:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--ink-strong);
+    box-shadow: none;
+    filter: none;
+    transform: none;
+}
+
+.system-page .login-button:hover,
+.system-page .action-button.primary:hover,
+.system-page .server-button.primary:hover,
+.system-page .upload-button:hover,
+.admin-page .admin-button.primary:hover {
+    border-color: var(--primary-hover);
+    background: var(--primary-hover);
+    color: var(--on-primary);
+}
+
+.system-page .login-button:active,
+.system-page .action-button:active,
+.system-page .server-button:active,
+.admin-page .admin-button:active {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+/* 语义按钮色阶（恢复并强化 MD3 Error / Warning / Success 区分） */
+.system-page .server-button.danger,
+.system-page .action-button.danger,
+.admin-page .admin-button.danger {
+    border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.system-page .server-button.danger:hover:not(:disabled),
+.system-page .server-button.danger:focus-visible:not(:disabled),
+.system-page .action-button.danger:hover:not(:disabled),
+.system-page .action-button.danger:focus-visible:not(:disabled),
+.admin-page .admin-button.danger:hover:not(:disabled),
+.admin-page .admin-button.danger:focus-visible:not(:disabled) {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: var(--on-danger);
+}
+
+.system-page .server-button.danger-solid,
+.system-page .action-button.danger-solid,
+.admin-page .admin-button.danger-solid {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: var(--on-danger);
+}
+
+.system-page .server-button.danger-solid:hover:not(:disabled),
+.system-page .server-button.danger-solid:focus-visible:not(:disabled),
+.system-page .action-button.danger-solid:hover:not(:disabled),
+.system-page .action-button.danger-solid:focus-visible:not(:disabled),
+.admin-page .admin-button.danger-solid:hover:not(:disabled),
+.admin-page .admin-button.danger-solid:focus-visible:not(:disabled) {
+    border-color: color-mix(in srgb, var(--danger) 85%, var(--ink-strong));
+    background: color-mix(in srgb, var(--danger) 88%, var(--ink-strong));
+    color: var(--on-danger);
+}
+
+.system-page .server-button.warning,
+.system-page .action-button.warning,
+.admin-page .admin-button.warning {
+    border-color: color-mix(in srgb, var(--warning) 55%, transparent);
+    background: var(--warning-soft);
+    color: var(--warning);
+}
+
+.system-page .server-button.warning:hover:not(:disabled),
+.system-page .server-button.warning:focus-visible:not(:disabled),
+.system-page .action-button.warning:hover:not(:disabled),
+.system-page .action-button.warning:focus-visible:not(:disabled),
+.admin-page .admin-button.warning:hover:not(:disabled),
+.admin-page .admin-button.warning:focus-visible:not(:disabled) {
+    border-color: var(--warning);
+    background: var(--warning);
+    color: var(--on-warning);
+}
+
+.system-page .server-button.success,
+.system-page .action-button.success,
+.admin-page .admin-button.success {
+    border-color: color-mix(in srgb, var(--success) 55%, transparent);
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.system-page .server-button.success:hover:not(:disabled),
+.system-page .server-button.success:focus-visible:not(:disabled),
+.system-page .action-button.success:hover:not(:disabled),
+.system-page .action-button.success:focus-visible:not(:disabled),
+.admin-page .admin-button.success:hover:not(:disabled),
+.admin-page .admin-button.success:focus-visible:not(:disabled) {
+    border-color: var(--success);
+    background: var(--success);
+    color: var(--on-success);
+}
+
+.system-page .server-button:disabled,
+.system-page .action-button:disabled,
+.admin-page .admin-button:disabled,
+.system-page .login-button:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+
+.system-page .login-options,
+.system-page .register-link,
+.system-page .login-logo p,
+html .system-page .login-footer {
+    color: var(--muted);
+}
+
+.system-page .login-footer {
+    position: static;
+    width: 100%;
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-align: center;
+}
+
+html .system-page .main-system {
+    background: var(--page);
+    background-image: none;
+}
+
+.system-page .sidebar {
+    border-color: var(--sidebar-line);
+    background: var(--sidebar);
+    background-image: none;
+    box-shadow: none;
+    color: var(--sidebar-ink);
+}
+
+.system-page .sidebar-header {
+    position: relative;
+    overflow: hidden;
+    border-color: var(--sidebar-line);
+    background: color-mix(in srgb, var(--surface-soft) 72%, var(--sidebar));
+}
+
+.system-page .sidebar-header h2,
+.system-page .sidebar-header p {
+    color: var(--sidebar-ink);
+}
+
+.system-page .sidebar-header p,
+.system-page .nav-item {
+    color: var(--sidebar-muted);
+}
+
+.system-page .nav-item {
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--radius);
+    transition:
+        color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        transform var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.system-page .nav-item:hover {
+    background: var(--surface-hover);
+    color: var(--ink-strong);
+    transform: none;
+}
+
+.system-page .nav-item.active {
+    background: var(--primary-soft);
+    color: var(--ink-strong);
+    box-shadow: none;
+}
+
+.system-page .nav-item.active::after {
+    display: none;
+}
+
+.system-page .sidebar-header::after {
+    content: "";
+    position: absolute;
+    top: 22px;
+    right: -18px;
+    width: 58px;
+    height: 58px;
+    border: 1px solid var(--decor-line);
+    border-radius: 6px;
+    box-shadow: 0 0 0 12px var(--decor-fill);
+    transform: rotate(25deg);
+    pointer-events: none;
+}
+
+.system-page .nav-divider {
+    background: var(--sidebar-line);
+}
+
+.system-page .main-content {
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+}
+
+.system-page .header {
+    min-width: 0;
+    flex-wrap: wrap;
+    border-color: var(--line);
+}
+
+.system-page .header-actions {
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.system-page .page-title::before,
+.system-page .page-title::after {
+    display: none;
+}
+
+html .admin-page .content-card {
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    backdrop-filter: none;
+}
+
+html .admin-page .card-header,
+html .admin-page .user-center-header {
+    border-color: var(--line);
+    background: var(--surface);
+}
+
+.system-page .connection-panel,
+.system-page .account-summary-panel,
+.system-page .server-card,
+.system-page .info-card,
+.system-page .admin-summary-strip > div,
+.system-page .shop-item-card {
+    position: relative;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow), inset 0 1px 0 var(--card-sheen);
+}
+
+.system-page .connection-panel::before,
+.system-page .account-summary-panel::before,
+.system-page .admin-summary-strip > div::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 2px;
+    border-radius: 0;
+    background: var(--primary);
+    pointer-events: none;
+}
+
+.system-page .account-summary-panel::before,
+.system-page .admin-summary-strip > div:nth-child(2)::before {
+    background: var(--success);
+}
+
+.system-page .admin-summary-strip > div:nth-child(3)::before {
+    background: var(--warning);
+}
+
+.system-page .admin-summary-strip > div:nth-child(4)::before {
+    background: var(--danger);
+}
+
+.system-page .server-card {
+    border-top: 3px solid var(--success);
+}
+
+.system-page .server-card.offline {
+    border-top-color: var(--danger);
+}
+
+.system-page .server-card::before {
+    display: none;
+}
+
+.system-page .connection-account {
+    min-width: 0;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    overflow-wrap: anywhere;
+}
+
+.system-page .connection-account > span,
+.system-page .connection-account > label {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.system-page .connection-server-selector select.input {
+    flex: 1 1 220px;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 40px;
+    padding-block: 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    color: var(--ink-strong);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+}
+
+.system-page .connection-server-selector select.input:focus {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+    outline: none;
+}
+
+.system-page .player-server-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 6px;
+}
+
+.system-page .player-overview,
+.system-page .admin-summary-strip,
+.system-page .info-grid,
+.system-page .shop-grid,
+.system-page .account-grid,
+.system-page .security-settings {
+    min-width: 0;
+}
+
+.system-page :where(.player-overview, .admin-summary-strip, .info-grid, .shop-grid, .account-grid, .security-settings) > * {
+    min-width: 0;
+}
+
+.system-page table {
+    border-color: var(--line);
+    background: var(--surface);
+}
+
+.system-page th {
+    background: var(--surface-soft);
+    color: var(--muted);
+}
+
+.system-page td,
+.system-page th {
+    overflow-wrap: anywhere;
+}
+
+html .system-page .modal {
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: var(--overlay);
+    backdrop-filter: blur(6px);
+}
+
+html .system-page .modal-content {
+    width: min(100%, 560px);
+    max-width: 560px;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+}
+
+.system-page .modal-header,
+.system-page .modal-body,
+.system-page .modal-tabs {
+    min-width: 0;
+}
+
+.system-page .modal-header h2,
+.system-page .modal .group > label {
+    overflow-wrap: anywhere;
+}
+
+.admin-page .admin-shell {
+    width: min(1120px, calc(100% - 32px));
+    padding-top: max(24px, env(safe-area-inset-top));
+}
+
+.admin-page .admin-header {
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    border-color: var(--line);
+}
+
+.admin-page .admin-brand,
+.admin-page .admin-panel,
+.admin-page .admin-config-form,
+.admin-page .admin-config-group,
+.admin-page .admin-panel-heading {
+    min-width: 0;
+}
+
+.admin-page .admin-status,
+.admin-page .admin-muted,
+.admin-page .admin-message,
+.admin-page .admin-field label {
+    overflow-wrap: anywhere;
+}
+
+.admin-page .admin-panel {
+    border-color: var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow), inset 0 1px 0 var(--card-sheen);
+}
+
+.admin-page .admin-panel-accent {
+    border-top: 3px solid var(--primary);
+}
+
+.admin-page .admin-config-group,
+.admin-page .admin-config-details {
+    border-color: var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.admin-page .status-list-row {
+    min-width: 0;
+    border-color: var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+}
+
+.admin-page .status-list-row > *,
+.admin-page .admin-config-details-grid > * {
+    min-width: 0;
+}
+
+.admin-page .admin-toggle-track {
+    border-color: var(--line-strong);
+    background: var(--surface-soft);
+}
+
+.admin-page .admin-toggle input:checked + .admin-toggle-track {
+    border-color: var(--primary);
+    background: var(--primary);
+}
+
+.status-page {
+    --status-radius: var(--radius);
+    font-family: var(--font-sans);
+}
+
+.status-page.theme-dark,
+html[data-theme="dark"] .status-page {
+    --status-page: var(--md-sys-color-background);
+    --status-surface: var(--surface);
+    --status-raised: var(--surface-raised);
+    --status-line: var(--line);
+    --status-ink: var(--ink-strong);
+    --status-muted: var(--muted);
+    --status-dim: var(--md-sys-color-outline);
+    --status-accent: var(--primary);
+    --status-accent-soft: var(--primary-soft);
+    --status-good: var(--success);
+    --status-good-soft: var(--success-soft);
+    --status-bad: var(--danger);
+    --status-bad-soft: var(--danger-soft);
+    --status-warn: var(--warning);
+}
+
+.status-page.theme-light,
+html[data-theme="light"] .status-page {
+    --status-page: var(--md-sys-color-background);
+    --status-surface: var(--surface);
+    --status-raised: var(--surface-raised);
+    --status-line: var(--line);
+    --status-ink: var(--ink-strong);
+    --status-muted: var(--muted);
+    --status-dim: var(--md-sys-color-outline);
+    --status-accent: var(--primary);
+    --status-accent-soft: var(--primary-soft);
+    --status-good: var(--success);
+    --status-good-soft: var(--success-soft);
+    --status-bad: var(--danger);
+    --status-bad-soft: var(--danger-soft);
+    --status-warn: var(--warning);
+}
+
+.status-page .status-header {
+    min-width: 0;
+    background: var(--status-surface);
+}
+
+.status-page .status-brand {
+    overflow: visible;
+}
+
+.status-page .status-brand span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.status-page .status-brand img {
+    display: block;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+}
+
+.status-page .status-actions {
+    flex: 0 0 auto;
+}
+
+.status-page .status-login,
+.status-page .theme-button,
+.status-page .language-toggle {
+    border: 1px solid var(--status-line);
+    background: var(--status-surface);
+    color: var(--status-muted);
+}
+
+.status-page .status-login {
+    border-radius: var(--radius);
+}
+
+.status-page .theme-button {
+    border-radius: var(--radius);
+}
+
+.status-page .language-toggle {
+    border-radius: var(--radius);
+}
+
+.status-page .status-login:hover,
+.status-page .theme-button:hover,
+.status-page .language-toggle:hover {
+    border-color: var(--status-accent);
+    background: var(--status-accent-soft);
+    color: var(--status-ink);
+}
+
+.status-page .status-main {
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+}
+
+.status-page .status-main::before {
+    display: none;
+}
+
+.status-page .page-heading {
+    position: relative;
+    min-width: 0;
+    padding-left: 68px;
+}
+
+.status-page .page-heading::before {
+    top: 4px;
+    width: 52px;
+    height: 52px;
+    border-color: var(--status-line);
+    border-radius: var(--radius);
+    background: var(--status-accent-soft);
+    box-shadow: 5px 5px 0 var(--surface-hover);
+}
+
+.status-page .page-heading::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 0;
+    display: block;
+    width: 96px;
+    height: 64px;
+    border: 0;
+    opacity: 0.72;
+    background:
+        linear-gradient(var(--decor-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--decor-line) 1px, transparent 1px);
+    background-size: 16px 16px;
+    pointer-events: none;
+}
+
+.status-page .status-board {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.status-page .server-item,
+.status-page .status-message {
+    min-width: 0;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow), inset 0 1px 0 var(--card-sheen);
+}
+
+.status-page .server-name,
+.status-page .server-address,
+.status-page .status-diagnostics dd {
+    overflow-wrap: anywhere;
+}
+
+.status-page .status-history {
+    min-width: 0;
+    gap: 2px;
+}
+
+.status-page .status-history-bar {
+    min-width: 0;
+    transition: transform var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.status-page footer {
+    background: var(--status-surface);
+}
+
+.system-page .main-content::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 190px;
+    background:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: linear-gradient(#000, transparent);
+    pointer-events: none;
+}
+
+.system-page .page-title {
+    font-size: var(--type-headline);
+    line-height: 1.3;
+}
+
+.system-page .card-header h2,
+.system-page .admin-panel-heading h2,
+.system-page .modal-header h2,
+.system-page .admin-config-group legend {
+    font-size: var(--type-title);
+}
+
+.system-page .section-description,
+.system-page .user-table th,
+.system-page .user-table td,
+.system-page .plugin-token-row,
+.status-page .status-message-row {
+    font-size: var(--type-body);
+}
+
+.system-page .section-kicker,
+.system-page .nav-text,
+.system-page .admin-field label,
+.system-page .status-list-control,
+.system-page .admin-badge,
+.status-page .status-login {
+    font-size: var(--type-label);
+}
+
+.system-page .admin-summary-strip strong {
+    font-size: var(--type-headline);
+}
+
+@media (max-width: 520px) {
+    .system-page .page-title {
+        font-size: var(--type-title);
+    }
+}
+
+@media (min-width: 701px) {
+    .system-page .main-content {
+        width: calc(100% - var(--sidebar-width));
+    }
+}
+
+@media (max-width: 900px) {
+    .system-page .player-overview,
+    .system-page .admin-summary-strip,
+    .system-page .info-grid,
+    .system-page .account-grid,
+    .system-page .security-settings {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-page .admin-config-group {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-page .admin-config-group > .wide,
+    .admin-page .admin-config-details-grid > .wide {
+        grid-column: auto;
+    }
+
+    .admin-page .status-list-row,
+    .admin-page .status-list-row.status-api-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-page .status-list-row > :last-child {
+        justify-self: start;
+    }
+}
+
+@media (max-width: 700px) {
+    .system-page .main-content {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+    }
+
+    .system-page .header {
+        gap: 10px;
+    }
+
+    .system-page .header-actions {
+        gap: 8px;
+    }
+
+    .system-page .user-info {
+        min-width: 0;
+    }
+
+    .system-page .sidebar {
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line-strong) transparent;
+    }
+
+    .system-page .sidebar::-webkit-scrollbar {
+        display: block;
+        height: 4px;
+    }
+
+    .system-page .sidebar::-webkit-scrollbar-thumb {
+        border-radius: 4px;
+        background: var(--line-strong);
+    }
+
+    .system-page .nav-item,
+    .system-page .sidebar-header + .nav-item {
+        flex: 0 0 72px;
+        min-width: 72px;
+        border-top-color: transparent;
+    }
+
+    .system-page .nav-item.active {
+        border-top-color: var(--primary);
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .status-page .page-heading::after {
+        display: none;
+    }
+
+    .system-page .nav-text {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.15;
+    }
+
+    .admin-page .admin-shell {
+        width: calc(100% - 24px);
+    }
+
+    .admin-page .admin-panel {
+        padding: 20px 16px;
+    }
+
+    .status-page .status-header {
+        gap: 8px;
+        padding-right: max(12px, env(safe-area-inset-right));
+        padding-left: max(12px, env(safe-area-inset-left));
+    }
+
+    .status-page .status-actions {
+        gap: 6px;
+    }
+
+    .status-page .status-main {
+        padding-right: max(14px, env(safe-area-inset-right));
+        padding-left: max(14px, env(safe-area-inset-left));
+    }
+}
+
+@media (max-width: 420px) {
+    html .system-page .login-container {
+        padding-right: max(12px, env(safe-area-inset-right));
+        padding-left: max(12px, env(safe-area-inset-left));
+    }
+
+    .system-page .login-toolbar {
+        right: max(12px, env(safe-area-inset-right));
+        left: max(12px, env(safe-area-inset-left));
+    }
+
+    html .system-page .login-card {
+        padding: 24px 18px;
+    }
+
+    .system-page .header {
+        align-items: flex-start;
+    }
+
+    .system-page .header-actions {
+        flex: 0 0 auto;
+    }
+
+    .system-page .page-title {
+        font-size: 20px;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-page .status-list-row,
+    .admin-page .status-list-row.status-api-row,
+    .admin-page .admin-config-details-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-page .status-list-row > :last-child {
+        grid-column: 1;
+    }
+
+    .status-page .status-brand {
+        gap: 6px;
+        font-size: 12px;
+    }
+
+    .status-page .status-brand img {
+        width: 28px;
+        height: 28px;
+        flex-basis: 28px;
+    }
+
+    .status-page .status-login {
+        min-height: 38px;
+        padding-inline: 8px;
+    }
+
+    .status-page .theme-button,
+    .status-page .language-toggle {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+        padding: 0;
+    }
+
+    .status-page .page-heading {
+        padding-left: 56px;
+    }
+
+    .status-page .page-heading::before {
+        width: 42px;
+        height: 42px;
+    }
+}
+
+/* Google Material Design 3 动效层：均衡克制的 Emphasized / Standard 曲线与触觉反馈。 */
+@keyframes md-fade-through {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes md-dialog-enter {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes md-scrim-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes md-status-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-good, var(--success)) 36%, transparent);
+    }
+
+    60% {
+        box-shadow: 0 0 0 7px color-mix(in srgb, var(--status-good, var(--success)) 0%, transparent);
+    }
+}
+
+.system-page .page-content,
+.system-page .auth-form,
+.admin-page #admin-totp-enrollment:not([hidden]),
+.admin-page #admin-totp-disable-form:not([hidden]),
+.admin-page #issued-plugin-token:not([hidden]),
+.admin-page .mail-visual-fields:not([hidden]),
+.admin-page .mail-html-fields:not([hidden]) {
+    animation: md-fade-through var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+}
+
+.admin-page .admin-config-details[open] > :not(summary),
+.status-page .status-details[open] > :not(summary) {
+    animation: md-fade-through var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard-decelerate, cubic-bezier(0, 0, 0, 1)) both;
+}
+
+.system-page .modal[aria-hidden="false"] {
+    animation: md-scrim-in var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard-decelerate, cubic-bezier(0, 0, 0, 1)) both;
+}
+
+.system-page .modal[aria-hidden="false"] .modal-content {
+    animation: md-dialog-enter var(--md-sys-motion-duration-medium2, 300ms) var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+}
+
+.system-page .notification {
+    transition:
+        transform var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)),
+        opacity var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.system-page .login-button,
+.system-page .action-button,
+.system-page .server-button,
+.system-page .upload-button,
+.admin-page .admin-button,
+.status-page .status-refresh,
+.admin-page .mail-scene-tab,
+.admin-page .mail-mode-btn,
+.admin-page .mail-vp-btn,
+.admin-page .mail-var-chip {
+    transition:
+        color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        box-shadow var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        transform var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.system-page .login-button:active:not(:disabled),
+.system-page .action-button:active:not(:disabled),
+.system-page .server-button:active:not(:disabled),
+.system-page .upload-button:active:not(:disabled),
+.admin-page .admin-button:active:not(:disabled),
+.system-page .nav-item:active,
+.status-page .status-refresh:active,
+.status-page .status-login:active,
+.admin-page .mail-scene-tab:active,
+.admin-page .mail-mode-btn:active,
+.admin-page .mail-vp-btn:active,
+.admin-page .mail-var-chip:active {
+    transform: scale(0.98);
+}
+
+.system-page .nav-item .nav-icon {
+    transition: transform var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.system-page .nav-item:hover .nav-icon,
+.system-page .nav-item.active .nav-icon {
+    transform: scale(1.06);
+}
+
+.system-page .connection-panel,
+.system-page .account-summary-panel,
+.system-page .info-card,
+.system-page .shop-item-card,
+.system-page .server-card,
+.system-page .shop-stat,
+.system-page .admin-summary-strip > div,
+.admin-page .admin-panel,
+.status-page .server-item {
+    transition:
+        border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        box-shadow var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        transform var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+@media (hover: hover) {
+    .system-page .shop-stat:hover,
+    .system-page .calendar-day:not(.empty):hover {
+        border-color: var(--line-strong);
+        box-shadow: var(--shadow-raised);
+        transform: translateY(-2px);
+    }
+}
+
+.system-page .calendar-day {
+    transition:
+        background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        box-shadow var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        transform var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.status-page .server-item {
+    animation: md-fade-through var(--md-sys-motion-duration-medium2, 300ms) var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+}
+
+.status-page .server-item:nth-child(2) {
+    animation-delay: 35ms;
+}
+
+.status-page .server-item:nth-child(3) {
+    animation-delay: 70ms;
+}
+
+.status-page .server-item:nth-child(4) {
+    animation-delay: 105ms;
+}
+
+.status-page .server-item:nth-child(5) {
+    animation-delay: 140ms;
+}
+
+.status-page .server-item:nth-child(n+6) {
+    animation-delay: 175ms;
+}
+
+.status-page .global-status.is-healthy .global-status-mark {
+    animation: md-status-pulse 2.8s var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) infinite;
+}
+
+.status-page .status-history-bar:hover {
+    transform: scaleY(1.18);
+}
+
+/* MD3 美化下拉菜单组件（渐进增强原生 select，浮层防裁切） */
+.md-select {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.md-select-native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+    pointer-events: none;
+}
+
+.md-select-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 12px 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink-strong);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        box-shadow var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.md-select-trigger:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--surface-raised);
+}
+
+.md-select-trigger:focus-visible,
+.md-select.is-open .md-select-trigger {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--focus);
+    outline: none;
+}
+
+.md-select-trigger:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.md-select-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.md-select-arrow {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    color: var(--muted);
+    transition:
+        transform var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
+        color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.md-select.is-open .md-select-arrow {
+    color: var(--primary);
+    transform: rotate(180deg);
+}
+
+.status-list-control .md-select-trigger {
+    min-height: 38px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+.shop-filter .md-select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.shop-filter .md-select-trigger {
+    min-height: 40px;
+    padding: 6px 8px 6px 2px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    font-size: 13px;
+}
+
+.shop-filter .md-select-trigger:hover:not(:disabled),
+.shop-filter .md-select.is-open .md-select-trigger,
+.shop-filter .md-select-trigger:focus-visible {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.md-select-menu {
+    position: fixed;
+    z-index: 12000;
+    min-width: 160px;
+    max-height: 280px;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+    transform-origin: top center;
+    animation: md-menu-open var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+}
+
+html[data-theme="dark"] .md-select-menu {
+    background: var(--md-sys-color-surface-container);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+.md-select-menu.is-above {
+    transform-origin: bottom center;
+}
+
+@keyframes md-menu-open {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.md-select-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink-strong);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background-color var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+        color var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.md-select-option:hover:not(:disabled),
+.md-select-option.is-active:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+.md-select-option[aria-selected="true"] {
+    background: var(--primary-soft);
+    color: var(--md-sys-color-on-primary-container, var(--primary));
+    font-weight: 600;
+}
+
+.md-select-option:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.md-select-check {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    opacity: 0;
+    color: var(--primary);
+}
+
+.md-select-option[aria-selected="true"] .md-select-check {
+    opacity: 1;
+}
+
+/* 管理员危险操作二次确认弹窗样式 */
+.modal-heading-icon.is-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.modal-heading-icon.is-warning {
+    background: var(--warning-soft);
+    color: var(--warning);
+}
+
+.admin-confirm-body {
+    display: grid;
+    gap: 14px;
+}
+
+.admin-confirm-message {
+    margin: 0;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.65;
+    white-space: pre-line;
+}
+
+.admin-confirm-ack {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--line));
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--danger-soft) 55%, var(--surface));
+    color: var(--ink-strong);
+    font-size: 13px;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.admin-confirm-ack[hidden] {
+    display: none !important;
+}
+
+.admin-confirm-ack input[type="checkbox"] {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    accent-color: var(--danger);
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* 管理卡片细节与弹窗表面 / Admin card details and crisp flat modal surfaces. */
+html .admin-page .content-card {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html .admin-page .content-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 2px;
+    border-radius: 0;
+    background: var(--miku);
+    pointer-events: none;
+}
+
+html .admin-page .content-card::after {
+    display: none;
+}
+
+html .system-page .modal {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+html .system-page .modal-content {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}

@@ -20,14 +20,21 @@
     .filter(([template]) => template.includes('${') || /%[ds]/.test(template))
     .map(([template, translated]) => {
       const parts = template.split(/(\$\{[^}]+\}|%[ds])/g);
+      const staticText = parts
+        .filter(part => !part.startsWith('${') && !/^%[ds]$/.test(part))
+        .join('')
+        .replace(/\s+/g, '');
+      if (!staticText) return null;
       const placeholders = parts.filter(part => part.startsWith('${') || /^%[ds]$/.test(part));
       const matcher = new RegExp('^' + parts
         .map(part => part.startsWith('${') || /^%[ds]$/.test(part)
           ? '([\\s\\S]*?)'
           : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join('') + '$');
-      return { matcher, placeholders, translated };
-    });
+      return { matcher, placeholders, translated, staticLen: staticText.length };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.staticLen - a.staticLen);
 
   function translate(value) {
     if (language !== 'en' || typeof value !== 'string') return value;
@@ -54,12 +61,10 @@
 
   function translateNode(node) {
     if (node.nodeType !== Node.TEXT_NODE || !node.nodeValue.trim()) return;
-    if (node.parentElement && node.parentElement.closest('[data-user-content], #nav-user, #site-title, #server-motd, #server-version, .user-name, .player-name, .username, .item-name, .server-name, .dynamic-value')) return;
-    if (node.parentElement && node.parentElement.closest('script, style, code, pre, textarea, [contenteditable="true"]')) return;
+    if (node.parentElement?.closest('[data-user-content], #username-display, #mail-preview-subject, .user-name, .player-name, .username, .item-name, .server-name, .dynamic-value')) return;
+    if (node.parentElement?.closest('script, style, code, pre, textarea, [contenteditable="true"]')) return;
     const current = node.nodeValue;
-    if (!originalText.has(node) || (renderedText.has(node) && renderedText.get(node) !== current)) {
-      originalText.set(node, current);
-    }
+    if (!originalText.has(node) || (renderedText.has(node) && renderedText.get(node) !== current)) originalText.set(node, current);
     const translated = translate(originalText.get(node));
     renderedText.set(node, translated);
     if (node.nodeValue !== translated) node.nodeValue = translated;
@@ -74,7 +79,7 @@
       if (root.nodeType === Node.ELEMENT_NODE && root.matches(selector)) elements.push(root);
       if (root.querySelectorAll) elements.push(...root.querySelectorAll(selector));
       for (const element of elements) {
-        if (element.closest && element.closest('[data-user-content]')) continue;
+        if (element.closest?.('[data-user-content]')) continue;
         let values = originalAttributes.get(element);
         if (!values) {
           values = new Map();
@@ -110,26 +115,13 @@
     }
   }
 
-  function setTitle(rawTitle) {
-    if (typeof rawTitle === 'string' && rawTitle.trim()) {
-      originalDocumentTitle = rawTitle;
-    }
-    if (originalDocumentTitle) {
-      document.title = translate(originalDocumentTitle);
-    }
-  }
-
   function setLanguage(nextLanguage, persist = true) {
     if (nextLanguage !== 'en' && nextLanguage !== 'zh-CN') return;
     language = nextLanguage;
     document.documentElement.lang = language;
-    if (persist) {
-      try {
-        localStorage.setItem(storageKey, language);
-      } catch (e) {}
-    }
+    if (persist) localStorage.setItem(storageKey, language);
     if (originalDocumentTitle) document.title = translate(originalDocumentTitle);
-    if (document.body) translateTree(document.body);
+    translateTree();
     refreshLanguageControls();
     document.dispatchEvent(new CustomEvent('gbcserver:languagechange', { detail: { language } }));
   }
@@ -138,7 +130,6 @@
     t: translate,
     getLanguage: () => language,
     setLanguage,
-    setTitle,
     locale: () => language === 'en' ? 'en-US' : 'zh-CN'
   });
 
@@ -146,8 +137,6 @@
   window.confirm = message => nativeConfirm(translate(message));
   const nativeAlert = window.alert.bind(window);
   window.alert = message => nativeAlert(translate(message));
-  const nativePrompt = window.prompt.bind(window);
-  window.prompt = (message, defaultValue) => nativePrompt(translate(message), defaultValue);
 
   function initialize() {
     setLanguage(language, false);

@@ -276,6 +276,127 @@ public final class SqliteRepository implements GbcRepository {
     }
 
     @Override
+    public int countUsersFiltered(final String query, final String status) throws SQLException {
+        return db.withConnection(new DatabaseManager.SqlCallback<Integer>() {
+            @Override
+            public Integer execute(Connection conn) throws SQLException {
+                String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+                String st = status == null ? "" : status.trim().toLowerCase(Locale.ROOT);
+                boolean filterStatus = !st.isEmpty() && !"all".equals(st);
+                boolean filterQuery = !q.isEmpty();
+                StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM users WHERE 1=1");
+                if (filterStatus) {
+                    sql.append(" AND LOWER(status) = ?");
+                }
+                if (filterQuery) {
+                    sql.append(" AND (LOWER(name) LIKE ? OR LOWER(uuid) LIKE ?)");
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+                    int idx = 1;
+                    if (filterStatus) {
+                        ps.setString(idx++, st);
+                    }
+                    if (filterQuery) {
+                        String pattern = "%" + q + "%";
+                        ps.setString(idx++, pattern);
+                        ps.setString(idx++, pattern);
+                    }
+                    try (ResultSet rs = ps.executeQuery()) {
+                        return rs.next() ? rs.getInt(1) : 0;
+                    }
+                }
+            }
+        });
+    }
+
+    @Override
+    public List<Models.UserProfile> listUsersFiltered(final String query, final String status,
+                                                      final int limit, final int offset) throws SQLException {
+        return db.withConnection(new DatabaseManager.SqlCallback<List<Models.UserProfile>>() {
+            @Override
+            public List<Models.UserProfile> execute(Connection conn) throws SQLException {
+                String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+                String st = status == null ? "" : status.trim().toLowerCase(Locale.ROOT);
+                boolean filterStatus = !st.isEmpty() && !"all".equals(st);
+                boolean filterQuery = !q.isEmpty();
+                StringBuilder sql = new StringBuilder(
+                        "SELECT u.id, u.name, u.uuid, u.status, u.join_date, u.online_time_ms, "
+                                + "u.last_login, u.authorized_until, u.password_hash, "
+                                + "COALESCE(s.total_days, 0) AS total_days, COALESCE(s.consecutive_days, 0) AS consecutive_days, "
+                                + "s.last_sign, COALESCE(s.points, 0) AS points "
+                                + "FROM users u LEFT JOIN sign_accounts s ON s.user_id = u.id WHERE 1=1");
+                if (filterStatus) {
+                    sql.append(" AND LOWER(u.status) = ?");
+                }
+                if (filterQuery) {
+                    sql.append(" AND (LOWER(u.name) LIKE ? OR LOWER(u.uuid) LIKE ?)");
+                }
+                sql.append(" ORDER BY u.id DESC LIMIT ? OFFSET ?");
+                List<Models.UserProfile> list = new ArrayList<>();
+                try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+                    int idx = 1;
+                    if (filterStatus) {
+                        ps.setString(idx++, st);
+                    }
+                    if (filterQuery) {
+                        String pattern = "%" + q + "%";
+                        ps.setString(idx++, pattern);
+                        ps.setString(idx++, pattern);
+                    }
+                    ps.setInt(idx++, limit);
+                    ps.setInt(idx, offset);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            list.add(mapUserProfile(rs));
+                        }
+                    }
+                }
+                return list;
+            }
+        });
+    }
+
+    @Override
+    public Models.OverviewStats getOverviewStats() throws SQLException {
+        return db.withConnection(new DatabaseManager.SqlCallback<Models.OverviewStats>() {
+            @Override
+            public Models.OverviewStats execute(Connection conn) throws SQLException {
+                int total = 0;
+                int active = 0;
+                int inactive = 0;
+                int banned = 0;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT LOWER(status) AS st, COUNT(*) AS cnt FROM users GROUP BY LOWER(status)");
+                     ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String st = rs.getString("st");
+                        int cnt = rs.getInt("cnt");
+                        total += cnt;
+                        if ("active".equals(st)) {
+                            active += cnt;
+                        } else if ("banned".equals(st)) {
+                            banned += cnt;
+                        } else {
+                            inactive += cnt;
+                        }
+                    }
+                }
+                int shopCount = querySingleInt(conn, "SELECT COUNT(*) FROM shop_items");
+                int couponCount = querySingleInt(conn, "SELECT COUNT(*) FROM coupons");
+                int pendingCount = querySingleInt(conn, "SELECT COUNT(*) FROM pending_deliveries");
+                return new Models.OverviewStats(total, active, inactive, banned, shopCount, couponCount, pendingCount);
+            }
+        });
+    }
+
+    private static int querySingleInt(Connection conn, String sql) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
+    @Override
     public boolean updateUserStatus(final String trimmedName, final String nameKey, final String offlineUuid,
                                     final String safeStatus, final boolean canAutoCreateActive,
                                     final long now, final String nowIso) throws SQLException {
@@ -478,6 +599,48 @@ public final class SqliteRepository implements GbcRepository {
                     ps.executeUpdate();
                 }
                 return new Models.ShopItem(id, name, itemId, amount, points, stock, description, nowIso);
+            }
+        });
+    }
+
+    @Override
+    public Models.ShopItem updateShopItem(final String id, final String name, final String itemId, final int amount,
+                                          final int points, final Integer stock, final String description,
+                                          final String nowIso) throws SQLException {
+        return db.inTransaction(new DatabaseManager.SqlCallback<Models.ShopItem>() {
+            @Override
+            public Models.ShopItem execute(Connection conn) throws SQLException {
+                String createdAt = null;
+                try (PreparedStatement ps = conn.prepareStatement("SELECT created_at FROM shop_items WHERE id = ?")) {
+                    ps.setString(1, id);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            createdAt = rs.getString("created_at");
+                        }
+                    }
+                }
+                if (createdAt == null) {
+                    return null;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE shop_items SET name = ?, item_id = ?, amount = ?, points = ?, stock = ?, description = ?, updated_at = ? WHERE id = ?")) {
+                    ps.setString(1, name);
+                    ps.setString(2, itemId);
+                    ps.setInt(3, amount);
+                    ps.setInt(4, points);
+                    if (stock == null) {
+                        ps.setNull(5, Types.INTEGER);
+                    } else {
+                        ps.setInt(5, stock);
+                    }
+                    ps.setString(6, description);
+                    ps.setString(7, nowIso);
+                    ps.setString(8, id);
+                    if (ps.executeUpdate() <= 0) {
+                        return null;
+                    }
+                }
+                return new Models.ShopItem(id, name, itemId, amount, points, stock, description, createdAt);
             }
         });
     }

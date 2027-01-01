@@ -1,6 +1,6 @@
 #requires -Version 7.0
 param(
-    [string]$Version = '0.3.1',
+    [string]$Version = '0.4.0',
     [switch]$UpdateChecksums
 )
 

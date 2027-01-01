@@ -56,6 +56,32 @@ public final class EmbeddedWebServer {
     private static final String PLAYER_COOKIE = "gbc_player_session";
     private static final String ADMIN_COOKIE = "gbc_admin_session";
 
+    private static final Map<String, String> STATIC_ASSETS = createStaticAssets();
+
+    private static Map<String, String> createStaticAssets() {
+        Map<String, String> map = new HashMap<>();
+        map.put("/theme.css", "text/css; charset=utf-8");
+        map.put("/material.css", "text/css; charset=utf-8");
+        map.put("/shell-layout.css", "text/css; charset=utf-8");
+        map.put("/system-redesign.css", "text/css; charset=utf-8");
+        map.put("/visual-polish.css", "text/css; charset=utf-8");
+        map.put("/interaction-effects.css", "text/css; charset=utf-8");
+        map.put("/admin.css", "text/css; charset=utf-8");
+        map.put("/theme.js", "application/javascript; charset=utf-8");
+        map.put("/interaction-effects.js", "application/javascript; charset=utf-8");
+        map.put("/i18n.js", "application/javascript; charset=utf-8");
+        map.put("/i18n-player.js", "application/javascript; charset=utf-8");
+        map.put("/i18n-admin.js", "application/javascript; charset=utf-8");
+        map.put("/player.js", "application/javascript; charset=utf-8");
+        map.put("/admin.js", "application/javascript; charset=utf-8");
+        map.put("/images/logo.png", "image/png");
+        map.put("/images/default_item.png", "image/png");
+        map.put("/vendor/fontawesome/css/fontawesome.min.css", "text/css; charset=utf-8");
+        map.put("/vendor/fontawesome/css/solid.min.css", "text/css; charset=utf-8");
+        map.put("/vendor/fontawesome/webfonts/fa-solid-900.woff2", "font/woff2");
+        return Collections.unmodifiableMap(map);
+    }
+
     static {
         // 在 JDK HttpServer ServerConfig 静态初始化前设置默认防慢速连接超时（尊重用户手动传入的 JVM 参数）
         if (System.getProperty("sun.net.httpserver.maxReqTime") == null) {
@@ -215,27 +241,14 @@ public final class EmbeddedWebServer {
         // 静态页面与样式
         if ("GET".equals(method)) {
             if ("/".equals(path) || "/index.html".equals(path) || "/login.html".equals(path)) {
-                sendStaticResource(ex, "/web/index.html", "text/html; charset=utf-8");
+                sendStaticResource(ex, "/web/index.html", "text/html; charset=utf-8", false);
                 return;
             }
             if (path.equals(settings.webAdminPath) || path.equals(settings.webAdminPath + "/")) {
-                sendStaticResource(ex, "/web/admin.html", "text/html; charset=utf-8");
+                sendStaticResource(ex, "/web/admin.html", "text/html; charset=utf-8", false);
                 return;
             }
-            if ("/app.css".equals(path) || path.endsWith("/app.css")) {
-                sendStaticResource(ex, "/web/app.css", "text/css; charset=utf-8");
-                return;
-            }
-            if ("/i18n.js".equals(path) || path.endsWith("/i18n.js")) {
-                sendStaticResource(ex, "/web/i18n.js", "application/javascript; charset=utf-8");
-                return;
-            }
-            if ("/i18n-player.js".equals(path) || path.endsWith("/i18n-player.js")) {
-                sendStaticResource(ex, "/web/i18n-player.js", "application/javascript; charset=utf-8");
-                return;
-            }
-            if ("/i18n-admin.js".equals(path) || path.endsWith("/i18n-admin.js")) {
-                sendStaticResource(ex, "/web/i18n-admin.js", "application/javascript; charset=utf-8");
+            if (trySendStaticAsset(ex, path, settings.webAdminPath)) {
                 return;
             }
         }
@@ -247,6 +260,10 @@ public final class EmbeddedWebServer {
         }
 
         // 公共 API
+        if ("/api/public-config".equals(path) && "GET".equals(method)) {
+            handlePublicConfig(ex);
+            return;
+        }
         if ("/api/status".equals(path) && "GET".equals(method)) {
             handleServerStatus(ex);
             return;
@@ -279,6 +296,10 @@ public final class EmbeddedWebServer {
         }
         if ("/api/player/me".equals(path) && "GET".equals(method)) {
             handlePlayerMe(ex);
+            return;
+        }
+        if ("/api/player/refresh-auth".equals(path) && "POST".equals(method)) {
+            handlePlayerRefreshAuth(ex);
             return;
         }
         if ("/api/player/sign".equals(path) && "POST".equals(method)) {
@@ -321,6 +342,10 @@ public final class EmbeddedWebServer {
                 sendJson(ex, 401, errorJson("请先登录管理员账号"));
                 return;
             }
+            if ("/api/admin/overview".equals(path) && "GET".equals(method)) {
+                handleAdminOverview(ex);
+                return;
+            }
             if ("/api/admin/config".equals(path) && "GET".equals(method)) {
                 JSONObject res = new JSONObject();
                 res.put("success", true);
@@ -352,6 +377,10 @@ public final class EmbeddedWebServer {
                 handleAdminAddShop(ex);
                 return;
             }
+            if ("/api/admin/shop/update".equals(path) && "POST".equals(method)) {
+                handleAdminUpdateShop(ex);
+                return;
+            }
             if ("/api/admin/shop/delete".equals(path) && "POST".equals(method)) {
                 handleAdminDeleteShop(ex);
                 return;
@@ -381,6 +410,12 @@ public final class EmbeddedWebServer {
     }
 
     // ==================== 公共与玩家接口实现 ====================
+
+    private void handlePublicConfig(HttpExchange ex) throws IOException {
+        JSONObject res = service.getSettings().toPublicConfigJson();
+        res.put("success", true);
+        sendJson(ex, 200, res);
+    }
 
     private void handleServerStatus(HttpExchange ex) throws IOException {
         Models.ServerSnapshot snap = bridge.captureServerSnapshot();
@@ -447,10 +482,13 @@ public final class EmbeddedWebServer {
         String username = body.optString("username", "").trim();
         String password = body.optString("password", "");
         try {
-            Models.UserProfile profile = service.registerPlayer(username, password, "active");
+            boolean requireActivation = service.getSettings().webRequireActivation;
+            String initialStatus = requireActivation ? "inactive" : "active";
+            Models.UserProfile profile = service.registerPlayer(username, password, initialStatus);
             JSONObject res = new JSONObject();
             res.put("success", true);
-            res.put("message", "注册成功，请登录");
+            res.put("requireActivation", requireActivation);
+            res.put("message", requireActivation ? "注册成功，请等待管理员激活后登录" : "注册成功，请登录");
             res.put("user", profile.toJson());
             sendJson(ex, 200, res);
         } catch (IllegalArgumentException | IllegalStateException ex2) {
@@ -524,6 +562,30 @@ public final class EmbeddedWebServer {
         res.put("success", true);
         res.put("user", profile.toJson());
         sendJson(ex, 200, res);
+    }
+
+    private void handlePlayerRefreshAuth(HttpExchange ex) throws IOException, SQLException {
+        String playerName = requireSession(ex, PLAYER_COOKIE, playerSessions);
+        if (playerName == null) {
+            sendJson(ex, 401, errorJson("请先登录"));
+            return;
+        }
+        try {
+            Models.UserProfile profile = service.refreshPlayerWebAuth(playerName);
+            if (profile == null) {
+                invalidatePlayerSessions(playerName);
+                setSessionCookie(ex, PLAYER_COOKIE, "", 0);
+                sendJson(ex, 401, errorJson("账号不存在"));
+                return;
+            }
+            JSONObject res = new JSONObject();
+            res.put("success", true);
+            res.put("message", "进服白名单授权已刷新");
+            res.put("user", profile.toJson());
+            sendJson(ex, 200, res);
+        } catch (IllegalStateException ex2) {
+            sendJson(ex, 403, errorJson(ex2.getMessage()));
+        }
     }
 
     private void handlePlayerSign(HttpExchange ex) throws IOException, SQLException {
@@ -773,12 +835,34 @@ public final class EmbeddedWebServer {
         }
     }
 
+    private void handleAdminOverview(HttpExchange ex) throws IOException, SQLException {
+        Models.OverviewStats stats = service.getOverviewStats();
+        Models.ServerSnapshot snap = bridge.captureServerSnapshot();
+        JSONObject res = stats.toJson();
+        res.put("success", true);
+        res.put("onlinePlayers", snap.onlinePlayers);
+        res.put("maxPlayers", snap.maxPlayers);
+        res.put("serverName", snap.serverName);
+        res.put("serverVersion", snap.version);
+        res.put("storageBackend", service.getRepository().getBackendName());
+        res.put("storageLocation", service.getRepository().getStorageLocation());
+        sendJson(ex, 200, res);
+    }
+
     private void handleAdminListUsers(HttpExchange ex) throws IOException, SQLException {
         Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
         int limit = parseQueryInt(q, "limit", 100, 1, 500);
         int offset = parseQueryInt(q, "offset", 0, 0, Integer.MAX_VALUE);
-        List<Models.UserProfile> users = service.listUsersPage(limit, offset);
-        int total = service.countUsers();
+        String query = q.get("q");
+        String status = q.get("status");
+        boolean hasFilter = (query != null && !query.trim().isEmpty())
+                || (status != null && !status.trim().isEmpty() && !"all".equalsIgnoreCase(status.trim()));
+        List<Models.UserProfile> users = hasFilter
+                ? service.listUsersFiltered(query, status, limit, offset)
+                : service.listUsersPage(limit, offset);
+        int total = hasFilter
+                ? service.countUsersFiltered(query, status)
+                : service.countUsers();
         JSONArray arr = new JSONArray();
         for (Models.UserProfile u : users) {
             arr.put(u.toJson());
@@ -874,6 +958,41 @@ public final class EmbeddedWebServer {
             JSONObject res = new JSONObject();
             res.put("success", true);
             res.put("item", created.toJson());
+            sendJson(ex, 200, res);
+        } catch (IllegalArgumentException ex2) {
+            sendJson(ex, 400, errorJson(ex2.getMessage()));
+        }
+    }
+
+    private void handleAdminUpdateShop(HttpExchange ex) throws IOException, SQLException {
+        JSONObject body = readJsonBody(ex);
+        if (body == null) {
+            sendJson(ex, 400, errorJson("请求体格式错误"));
+            return;
+        }
+        String id = body.optString("id", "").trim();
+        String name = body.optString("name", "").trim();
+        String itemId = body.optString("itemId", "").trim();
+        int amount = body.optInt("amount", 1);
+        int points = body.optInt("points", 10);
+        String desc = body.optString("description", "").trim();
+        Integer stock = body.isNull("stock") || body.optString("stock", "").trim().isEmpty()
+                ? null : body.optInt("stock", 0);
+
+        if (!bridge.isValidMaterial(itemId)) {
+            sendJson(ex, 400, errorJson("当前服务端无法识别物品 ID: " + itemId));
+            return;
+        }
+        try {
+            Models.ShopItem updated = service.updateShopItem(id, name, itemId, amount, points, stock, desc);
+            if (updated == null) {
+                sendJson(ex, 404, errorJson("商品不存在"));
+                return;
+            }
+            JSONObject res = new JSONObject();
+            res.put("success", true);
+            res.put("message", "商品已更新");
+            res.put("item", updated.toJson());
             sendJson(ex, 200, res);
         } catch (IllegalArgumentException ex2) {
             sendJson(ex, 400, errorJson(ex2.getMessage()));
@@ -1322,7 +1441,28 @@ public final class EmbeddedWebServer {
         return map;
     }
 
-    private void sendStaticResource(HttpExchange ex, String resourcePath, String contentType) throws IOException {
+    private boolean trySendStaticAsset(HttpExchange ex, String rawPath, String adminPath) throws IOException {
+        if (rawPath == null || rawPath.contains("..") || rawPath.contains("\\")) {
+            return false;
+        }
+        String normalized = rawPath;
+        String contentType = STATIC_ASSETS.get(normalized);
+        if (contentType == null && adminPath != null && !adminPath.isEmpty() && normalized.startsWith(adminPath + "/")) {
+            String stripped = normalized.substring(adminPath.length());
+            contentType = STATIC_ASSETS.get(stripped);
+            if (contentType != null) {
+                normalized = stripped;
+            }
+        }
+        if (contentType == null) {
+            return false;
+        }
+        boolean cacheable = normalized.startsWith("/vendor/") || normalized.startsWith("/images/");
+        sendStaticResource(ex, "/web" + normalized, contentType, cacheable);
+        return true;
+    }
+
+    private void sendStaticResource(HttpExchange ex, String resourcePath, String contentType, boolean longCache) throws IOException {
         try (InputStream in = EmbeddedWebServer.class.getResourceAsStream(resourcePath)) {
             if (in == null) {
                 sendJson(ex, 404, errorJson("静态资源未找到"));
@@ -1336,6 +1476,7 @@ public final class EmbeddedWebServer {
             }
             byte[] bytes = out.toByteArray();
             applySecurityHeaders(ex.getResponseHeaders(), contentType);
+            ex.getResponseHeaders().set("Cache-Control", longCache ? "public, max-age=86400" : "no-cache");
             ex.sendResponseHeaders(200, bytes.length);
             try (OutputStream os = ex.getResponseBody()) {
                 os.write(bytes);
@@ -1359,7 +1500,7 @@ public final class EmbeddedWebServer {
         headers.set("X-Frame-Options", "DENY");
         headers.set("Referrer-Policy", "same-origin");
         headers.set("Content-Security-Policy",
-                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'");
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'");
     }
 
     private static JSONObject errorJson(String message) {

@@ -49,7 +49,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Plugin("gbcserverplugin")
 public final class GBCServerSponge8Plugin implements PortablePlatform {
-    private static final String PLUGIN_VERSION = "0.3.1";
+    private static final String PLUGIN_VERSION = "0.4.0";
 
     private final PluginContainer container;
     private final Logger logger;

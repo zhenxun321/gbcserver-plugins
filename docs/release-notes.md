@@ -1,24 +1,34 @@
-# GBCServerPlugin v0.3.1
+# GBCServerPlugin v0.4.0
 
-GBCServerPlugin 是面向小型 Minecraft Java 服务器的全平台 **Gbcserver-Go 轻量便携版**，默认采用**零依赖多文件原子 JSON 存储**，支持外置可选 SQLite 后端与双向无损迁移，并在 `v0.3.1` 起新增**版本升级自动同步补齐 `config.yml` 新增配置项**能力。9 个独立发行 JAR 体积均为 **~370–452 KB**，完整覆盖 **Bukkit / Spigot / Paper / Purpur / Leaves / Folia（`1.8.8` – `26.4.1`）**、**Sponge（API 7 / 8 / 14）** 与 **Fabric / Forge / NeoForge（`1.20.1` / `1.21.1`）**。
+GBCServerPlugin 是面向小型 Minecraft Java 服务器的全平台 **Gbcserver-Go 轻量便携版**，默认采用**零依赖多文件原子 JSON 存储**，支持外置可选 SQLite 后端与双向无损迁移，在 `v0.4.0` 中全面重构了内嵌 Web 门户与管理员控制台。9 个独立发行 JAR 完整覆盖 **Bukkit / Spigot / Paper / Purpur / Leaves / Folia（`1.8.8` – `26.4.1`）**、**Sponge（API 7 / 8 / 14）** 与 **Fabric / Forge / NeoForge（`1.20.1` / `1.21.1`）**。
 
-GBCServerPlugin is the lightweight portable edition of **Gbcserver-Go** for small Minecraft Java servers, defaulting to **zero-dependency multi-file atomic JSON storage** with an optional external SQLite backend, lossless bidirectional migration, and starting in `v0.3.1`, **automatic `config.yml` schema sync on version upgrades**. All 9 dedicated edition JARs are **~370–452 KB**, covering **Bukkit / Spigot / Paper / Purpur / Leaves / Folia (`1.8.8` – `26.4.1`)**, **Sponge (API 7 / 8 / 14)**, and **Fabric / Forge / NeoForge (`1.20.1` / `1.21.1`)**.
+GBCServerPlugin is the lightweight portable edition of **Gbcserver-Go** for small Minecraft Java servers, defaulting to **zero-dependency multi-file atomic JSON storage** with an optional external SQLite backend, lossless bidirectional migration, and in `v0.4.0` a ground-up redesign of the embedded Player Portal and Admin Console. All 9 dedicated edition JARs cover **Bukkit / Spigot / Paper / Purpur / Leaves / Folia (`1.8.8` – `26.4.1`)**, **Sponge (API 7 / 8 / 14)**, and **Fabric / Forge / NeoForge (`1.20.1` / `1.21.1`)**.
 
 ## 发行版矩阵 / Edition Matrix
 
 | 发行 JAR（`target/dist/`） | 目标服务端 / Loader | 支持 MC 版本 | Java 要求 | 存放目录 / 数据目录 |
 | --- | --- | --- | --- | --- |
-| `GBCServerPlugin-0.3.1-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.3.1-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper（Legacy） | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.3.1-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla（API 7.4） | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla（API 8.2） | `1.16.5` | Java 8 – 17 | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla（API 14） | `1.21.4` | Java 21+ | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-fabric-1.20.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-fabric-1.21.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-forge-1.20.1.jar` | Forge（`47.x`，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.3.1-neoforge-1.21.1.jar` | NeoForge（`21.1.x`，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.4.0-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper（Legacy） | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.4.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla（API 7.4） | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla（API 8.2） | `1.16.5` | Java 8 – 17 | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla（API 14） | `1.21.4` | Java 21+ | `mods/` 或 `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-fabric-1.20.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-fabric-1.21.1.jar` | Fabric（需 Fabric API，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-forge-1.20.1.jar` | Forge（`47.x`，纯服务端模组） | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.4.0-neoforge-1.21.1.jar` | NeoForge（`21.1.x`，纯服务端模组） | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
 
 ## 更新日志
+
+### Web 门户与管理后台全面重构（v0.4.0）
+
+- [安全] **彻底隔离玩家门户与管理端入口**：移除玩家端页面中的管理端跳转链接，登录页与玩家控制台完全不暴露 `web.admin-path`，管理员仅通过独立路径直接访问控制台。
+- [界面] **全面迁移 `gbcserver-go` Material 3 视觉体系**：引入浅色/深色主题无缝切换、响应式左侧栏 + 顶栏外壳布局、模态弹窗、Toast 通知、移动端抽屉导航及离线 FontAwesome 图标（woff2 精简打包）；页面品牌标题固定为 `GBC Minecraft Server`（中英文统一）。
+- [注册] **玩家自助注册默认需管理员激活（可热开关）**：在 `config.yml` 新增 `web.require-activation`（默认 `true`，支持管理端「运行配置」在线切换），开启后自助注册账号默认为 `inactive` 待激活状态，需管理员激活后方可登录。
+- [公告] **新增可热更新的系统公告模块**：在 `config.yml` 新增 `announcement.*` 配置段（支持旧版本升级自动补齐）与管理端「运行配置」可视化编辑，玩家端通过顶栏铃铛、未读红点与弹窗实时接收 `info` / `warning` / `important` 三级公告。
+- [玩家] **重构玩家门户体验**：登录后首页集成白名单进服授权卡片（新增 `POST /api/player/refresh-auth` 一键刷新授权）、服务器实时状态与在线玩家标签、签到记录与快捷入口；积分商城支持搜索与弹窗确认兑换。
+- [管理] **升级管理员控制台与后端能力**：新增总览统计卡片（`GET /api/admin/overview`）、玩家用户名/UUID 搜索与状态筛选（`GET /api/admin/users?q=&status=`）、商城商品就地编辑（`POST /api/admin/shop/update`）、自定义模态框替代原生 `prompt`/`confirm`，以及静态资源白名单缓存路由。
+- [国际化] **完善中英双语 I18N 与校验门禁**：`scripts/check-i18n.cjs` 扩展覆盖外置 `player.js`、`admin.js`、`theme.js`、`interaction-effects.js`，全量零缺失校验通过。
 
 ### 升级自动同步配置项与文档修正（v0.3.1）
 
@@ -34,6 +44,16 @@ GBCServerPlugin is the lightweight portable edition of **Gbcserver-Go** for smal
 - [存储] **保留 SQLite 作为可选外置后端（`database.type: "sqlite"`）**：新增三级 `SqliteDriverLoader`（服务端内置驱动 → `libs/sqlite-jdbc-*.jar` → 可选 SHA-256 校验自动下载）及全平台 `/gbc admin db status|migrate <json|sqlite>` 指令。
 
 ## Changelog
+
+### Complete Web Portal & Admin Console Overhaul (v0.4.0)
+
+- [Security] **Strict Player/Admin Entry Isolation**: Removed the admin link from the player portal; neither the login page nor the player dashboard exposes `web.admin-path`.
+- [UI/UX] **Migrated `gbcserver-go` Material 3 Design System**: Added light/dark theme toggle, responsive sidebar + topbar shell, custom modals, toast notifications, mobile drawer navigation, offline FontAwesome (`woff2`), and unified `GBC Minecraft Server` branding across Chinese and English.
+- [Registration] **Admin Activation Required by Default (Hot-Toggleable)**: Added `web.require-activation` (default `true`, toggleable in Admin Runtime Config) so self-registered player accounts start in `inactive` status until activated by an administrator.
+- [Announcement] **Hot-Reloadable System Announcements**: Added `announcement.*` keys in `config.yml` (auto-synced on upgrade) and visual editing in Admin Runtime Config, paired with a player-side notification bell, unread dot, and modal (`info` / `warning` / `important`).
+- [Player] **Redesigned Player Portal**: Integrated whitelist join authorization card with one-click refresh (`POST /api/player/refresh-auth`), live server status and online player chips on the overview page, check-in history, and searchable shop with purchase confirmation modal.
+- [Admin] **Upgraded Admin Console & APIs**: Added overview stats (`GET /api/admin/overview`), player search & status filters (`GET /api/admin/users?q=&status=`), in-place shop item editing (`POST /api/admin/shop/update`), custom action/confirm modals, and whitelisted static asset caching.
+- [I18N] **Complete Bilingual I18N Gate**: Extended `scripts/check-i18n.cjs` to scan external JS bundles (`player.js`, `admin.js`, `theme.js`, `interaction-effects.js`) with 0 missing strings.
 
 ### Automatic Config Schema Sync on Upgrade & Docs Fix (v0.3.1)
 

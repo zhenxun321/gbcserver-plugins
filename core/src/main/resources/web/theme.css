@@ -1,0 +1,302 @@
+:root {
+    color-scheme: light;
+    /* 参考主题核心令牌：冷白灰基底 + 苍绿主色 + 洋红信号点缀 + 四族字体 */
+    --miku: #39C5BB;
+    --miku-ink: #0B857D;
+    --miku-tint: rgba(57, 197, 187, 0.11);
+    --miku-tint-strong: rgba(57, 197, 187, 0.20);
+    --signal: #E12885;
+    --signal-tint: rgba(225, 40, 133, 0.10);
+
+    --bg: #F6F7F6;
+    --surface-base: #FFFFFF;
+    --surface-subtle: #EDF1F0;
+    --studio-dark: #0D1416;
+    --studio-dark-elev: #141E21;
+    --studio-dark-border: rgba(240, 247, 247, 0.13);
+    --studio-dark-text: #F0F6F6;
+    --studio-dark-muted: #889FA3;
+
+    --text: #0E1517;
+    --text-secondary: #445558;
+    --text-muted: #708285;
+    --border: rgba(14, 21, 23, 0.12);
+    --border-strong: rgba(14, 21, 23, 0.24);
+    --border-miku: rgba(11, 133, 125, 0.35);
+
+    --topbar-bg: rgba(246, 247, 246, 0.9);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --font-display: "Space Grotesk", "Noto Serif SC", "Songti SC", sans-serif;
+    --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* 兼容全站语义变量映射 */
+    --md-sys-color-primary: var(--miku-ink);
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: var(--miku-tint);
+    --md-sys-color-on-primary-container: #064E49;
+    --md-sys-color-secondary: #445558;
+    --md-sys-color-secondary-container: #E4ECEB;
+    --md-sys-color-tertiary: var(--signal);
+    --md-sys-color-error: #C81E68;
+    --md-sys-color-on-error: #FFFFFF;
+    --md-sys-color-background: var(--bg);
+    --md-sys-color-surface: var(--surface-base);
+    --md-sys-color-surface-container-low: #FFFFFF;
+    --md-sys-color-surface-container: #F2F5F4;
+    --md-sys-color-surface-container-high: #EDF1F0;
+    --md-sys-color-surface-container-highest: #E3EAE8;
+    --md-sys-color-on-surface: var(--text);
+    --md-sys-color-on-surface-variant: var(--text-secondary);
+    --md-sys-color-outline: var(--border-strong);
+    --md-sys-color-outline-variant: var(--border);
+    --md-sys-color-success: #0B857D;
+    --md-sys-color-success-container: rgba(57, 197, 187, 0.14);
+    --md-sys-color-warning: #A35A00;
+    --md-sys-color-warning-container: rgba(217, 130, 24, 0.14);
+    --md-sys-color-danger-container: var(--signal-tint);
+
+    --page: var(--bg);
+    --surface: var(--surface-base);
+    --surface-raised: var(--md-sys-color-surface-container);
+    --surface-soft: var(--surface-subtle);
+    --surface-hover: var(--md-sys-color-surface-container-highest);
+    --ink: var(--text-secondary);
+    --ink-strong: var(--text);
+    --muted: var(--text-muted);
+    --line: var(--border);
+    --line-strong: var(--border-strong);
+    --primary: var(--miku-ink);
+    --primary-hover: #086B64;
+    --primary-soft: var(--miku-tint);
+    --on-primary: #FFFFFF;
+    --accent: var(--signal);
+    --accent-soft: var(--signal-tint);
+    --success: var(--md-sys-color-success);
+    --success-soft: var(--md-sys-color-success-container);
+    --on-success: #FFFFFF;
+    --danger: var(--md-sys-color-error);
+    --danger-soft: var(--md-sys-color-danger-container);
+    --on-danger: #FFFFFF;
+    --warning: var(--md-sys-color-warning);
+    --warning-soft: var(--md-sys-color-warning-container);
+    --on-warning: #FFFFFF;
+
+    --sidebar: var(--surface-base);
+    --sidebar-ink: var(--text);
+    --sidebar-muted: var(--text-secondary);
+    --sidebar-line: var(--border);
+    --nav-height: 62px;
+    --radius: 4px;
+    --radius-card: 4px;
+    --shadow: 0 1px 2px rgba(14, 21, 23, 0.05);
+    --shadow-raised: 0 4px 12px rgba(14, 21, 23, 0.08);
+    --overlay: rgba(10, 16, 18, 0.56);
+    --focus: rgba(57, 197, 187, 0.32);
+
+    --effect-blue: var(--miku);
+    --effect-blue-rgb: 57, 197, 187;
+    --grid-line: rgba(14, 21, 23, 0.055);
+    --decor-line: rgba(11, 133, 125, 0.22);
+    --decor-fill: rgba(57, 197, 187, 0.06);
+    --card-sheen: transparent;
+
+    --type-label: 12px;
+    --type-body: 14px;
+    --type-title: 18px;
+    --type-headline: 24px;
+    --md-sys-motion-easing-standard: var(--ease);
+    --md-sys-motion-easing-standard-decelerate: var(--ease);
+    --md-sys-motion-easing-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
+    --md-sys-motion-easing-emphasized: var(--ease);
+    --md-sys-motion-easing-emphasized-decelerate: var(--ease);
+    --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+    --md-sys-motion-duration-short2: 100ms;
+    --md-sys-motion-duration-short3: 150ms;
+    --md-sys-motion-duration-short4: 200ms;
+    --md-sys-motion-duration-medium1: 250ms;
+    --md-sys-motion-duration-medium2: 300ms;
+    --md-sys-motion-duration-medium4: 400ms;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --miku: #39C5BB;
+    --miku-ink: #4FE0D6;
+    --miku-tint: rgba(57, 197, 187, 0.13);
+    --miku-tint-strong: rgba(57, 197, 187, 0.24);
+    --signal: #F04B9B;
+    --signal-tint: rgba(240, 75, 155, 0.14);
+
+    --bg: #0A1012;
+    --surface-base: #11191C;
+    --surface-subtle: #162125;
+    --studio-dark: #060A0B;
+    --studio-dark-elev: #111A1D;
+    --studio-dark-border: rgba(240, 247, 247, 0.12);
+    --studio-dark-text: #EFF6F6;
+    --studio-dark-muted: #7C9498;
+
+    --text: #EEF5F5;
+    --text-secondary: #A1B5B8;
+    --text-muted: #6C8286;
+    --border: rgba(238, 245, 245, 0.11);
+    --border-strong: rgba(238, 245, 245, 0.24);
+    --border-miku: rgba(57, 197, 187, 0.42);
+    --topbar-bg: rgba(10, 16, 18, 0.9);
+
+    --md-sys-color-primary: var(--miku);
+    --md-sys-color-on-primary: #081214;
+    --md-sys-color-primary-container: var(--miku-tint);
+    --md-sys-color-on-primary-container: var(--miku-ink);
+    --md-sys-color-secondary: #A1B5B8;
+    --md-sys-color-secondary-container: #1B282D;
+    --md-sys-color-tertiary: var(--signal);
+    --md-sys-color-error: #F04B9B;
+    --md-sys-color-on-error: #190710;
+    --md-sys-color-background: var(--bg);
+    --md-sys-color-surface: var(--surface-base);
+    --md-sys-color-surface-container-low: #11191C;
+    --md-sys-color-surface-container: #141E22;
+    --md-sys-color-surface-container-high: #162125;
+    --md-sys-color-surface-container-highest: #1E2C31;
+    --md-sys-color-on-surface: var(--text);
+    --md-sys-color-on-surface-variant: var(--text-secondary);
+    --md-sys-color-outline: var(--border-strong);
+    --md-sys-color-outline-variant: var(--border);
+    --md-sys-color-success: #39C5BB;
+    --md-sys-color-success-container: rgba(57, 197, 187, 0.15);
+    --md-sys-color-warning: #F0B454;
+    --md-sys-color-warning-container: rgba(240, 180, 84, 0.15);
+    --md-sys-color-danger-container: var(--signal-tint);
+
+    --primary: var(--miku);
+    --primary-hover: var(--miku-ink);
+    --primary-soft: var(--miku-tint);
+    --on-primary: #081214;
+    --on-success: #081214;
+    --on-danger: #FFFFFF;
+    --on-warning: #1A1205;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow-raised: 0 6px 18px rgba(0, 0, 0, 0.36);
+    --overlay: rgba(4, 8, 10, 0.72);
+    --focus: rgba(57, 197, 187, 0.36);
+    --effect-blue: var(--miku);
+    --effect-blue-rgb: 57, 197, 187;
+    --grid-line: rgba(238, 245, 245, 0.048);
+    --decor-line: rgba(57, 197, 187, 0.22);
+    --decor-fill: rgba(57, 197, 187, 0.06);
+    --card-sheen: transparent;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    min-width: 320px;
+    max-width: 100%;
+}
+
+body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--type-body);
+    line-height: 1.65;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.22s var(--ease), color 0.22s var(--ease);
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--font-serif);
+    color: var(--ink-strong);
+    letter-spacing: -0.015em;
+}
+
+code,
+pre,
+kbd,
+samp,
+time {
+    font-family: var(--font-mono);
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    letter-spacing: 0;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary,
+[role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+img,
+svg,
+canvas,
+video {
+    max-width: 100%;
+}
+
+::selection {
+    background: var(--miku-tint-strong);
+    color: var(--ink-strong);
+}
+
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--miku);
+    outline-offset: 2px;
+}
+
+.theme-button,
+.login-theme-button {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    transition: color 180ms var(--ease), background-color 180ms var(--ease), border-color 180ms var(--ease);
+}
+
+.theme-button:hover,
+.login-theme-button:hover {
+    border-color: var(--border-miku);
+    background: var(--miku-tint);
+    color: var(--miku-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

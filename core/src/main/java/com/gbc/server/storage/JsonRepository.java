@@ -446,6 +446,92 @@ public final class JsonRepository implements GbcRepository {
     }
 
     @Override
+    public int countUsersFiltered(String query, String status) throws SQLException {
+        synchronized (lock) {
+            ensureOpenLocked();
+            String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+            String st = status == null ? "" : status.trim().toLowerCase(Locale.ROOT);
+            int count = 0;
+            for (MutableUser u : usersById.values()) {
+                if (matchesUserFilter(u, q, st)) {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+
+    @Override
+    public List<Models.UserProfile> listUsersFiltered(String query, String status, int limit, int offset) throws SQLException {
+        synchronized (lock) {
+            ensureOpenLocked();
+            String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+            String st = status == null ? "" : status.trim().toLowerCase(Locale.ROOT);
+            List<MutableUser> matched = new ArrayList<>();
+            for (MutableUser u : usersById.values()) {
+                if (matchesUserFilter(u, q, st)) {
+                    matched.add(u);
+                }
+            }
+            Collections.sort(matched, new Comparator<MutableUser>() {
+                @Override
+                public int compare(MutableUser a, MutableUser b) {
+                    return Long.compare(b.id, a.id);
+                }
+            });
+            List<Models.UserProfile> result = new ArrayList<>();
+            int end = Math.min(matched.size(), offset + limit);
+            for (int i = offset; i < end; i++) {
+                result.add(matched.get(i).toProfile());
+            }
+            return result;
+        }
+    }
+
+    private static boolean matchesUserFilter(MutableUser u, String q, String st) {
+        if (!st.isEmpty() && !"all".equals(st) && !st.equalsIgnoreCase(u.status)) {
+            return false;
+        }
+        if (!q.isEmpty()) {
+            String name = u.name == null ? "" : u.name.toLowerCase(Locale.ROOT);
+            String uuid = u.uuid == null ? "" : u.uuid.toLowerCase(Locale.ROOT);
+            if (!name.contains(q) && !uuid.contains(q)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public Models.OverviewStats getOverviewStats() throws SQLException {
+        synchronized (lock) {
+            ensureOpenLocked();
+            int total = usersById.size();
+            int active = 0;
+            int inactive = 0;
+            int banned = 0;
+            for (MutableUser u : usersById.values()) {
+                if ("active".equalsIgnoreCase(u.status)) {
+                    active++;
+                } else if ("banned".equalsIgnoreCase(u.status)) {
+                    banned++;
+                } else {
+                    inactive++;
+                }
+            }
+            return new Models.OverviewStats(
+                    total,
+                    active,
+                    inactive,
+                    banned,
+                    shopItemsById.size(),
+                    couponsByCodeKey.size(),
+                    deliveriesById.size()
+            );
+        }
+    }
+
+    @Override
     public boolean updateUserStatus(String trimmedName, String nameKey, String offlineUuid,
                                     String safeStatus, boolean canAutoCreateActive,
                                     long now, String nowIso) throws SQLException {
@@ -668,6 +754,47 @@ public final class JsonRepository implements GbcRepository {
                 throw ex;
             }
             return item.toModel();
+        }
+    }
+
+    @Override
+    public Models.ShopItem updateShopItem(String id, String name, String itemId, int amount,
+                                          int points, Integer stock, String description,
+                                          String nowIso) throws SQLException {
+        synchronized (lock) {
+            ensureOpenLocked();
+            MutableShopItem existing = shopItemsById.get(id);
+            if (existing == null) {
+                return null;
+            }
+            String oldName = existing.name;
+            String oldItemId = existing.itemId;
+            int oldAmount = existing.amount;
+            int oldPoints = existing.points;
+            Integer oldStock = existing.stock;
+            String oldDesc = existing.description;
+            String oldUpdatedAt = existing.updatedAt;
+
+            existing.name = name;
+            existing.itemId = itemId;
+            existing.amount = amount;
+            existing.points = points;
+            existing.stock = stock;
+            existing.description = description == null ? "" : description;
+            existing.updatedAt = nowIso;
+            try {
+                saveShopItemsLocked();
+            } catch (SQLException ex) {
+                existing.name = oldName;
+                existing.itemId = oldItemId;
+                existing.amount = oldAmount;
+                existing.points = oldPoints;
+                existing.stock = oldStock;
+                existing.description = oldDesc;
+                existing.updatedAt = oldUpdatedAt;
+                throw ex;
+            }
+            return existing.toModel();
         }
     }
 

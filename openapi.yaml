@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: GBCServerPlugin Embedded Web API
-  version: 0.3.1
+  version: 0.4.0
   description: >-
-    GBCServerPlugin v0.3.1（Gbcserver-Go 轻量便携版）内嵌 Web 服务 HTTP 契约。
+    GBCServerPlugin v0.4.0（Gbcserver-Go 轻量便携版）内嵌 Web 服务 HTTP 契约。
     所有 API 均使用 UTF-8 JSON（单次请求体上限 64 KiB，响应附带 Cache-Control: no-store 与安全头）。
     玩家会话与管理员会话分别通过独立的 HttpOnly/SameSite=Lax Cookie（gbc_player_session、gbc_admin_session）隔离，
     在可信 HTTPS 反向代理下自动附加 Secure 标记。所有 POST 接口均执行同源 CSRF 校验（Sec-Fetch-Site / Origin）。
@@ -29,6 +29,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ServerSnapshotResponse'
+
+  /api/public-config:
+    get:
+      tags: [Public]
+      summary: 获取前端公开配置与系统公告
+      responses:
+        '200':
+          description: 成功返回公开配置与系统公告
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, serverName, announcement]
+                properties:
+                  success:
+                    type: boolean
+                  serverName:
+                    type: string
+                  allowRegistration:
+                    type: boolean
+                  requireActivation:
+                    type: boolean
+                  announcement:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                      level:
+                        type: string
+                        enum: [info, warning, important]
+                      title:
+                        type: string
+                      content:
+                        type: string
 
   /api/leaderboard:
     get:
@@ -268,6 +302,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/player/refresh-auth:
+    post:
+      tags: [Player]
+      summary: 刷新当前登录玩家的 web_auth 进服白名单授权窗口
+      security:
+        - PlayerCookieAuth: []
+      responses:
+        '200':
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, authorizedUntil]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  authorizedUntil:
+                    type: string
+                    nullable: true
+        '401':
+          description: 未登录或会话已失效
 
   /api/player/sign:
     post:
@@ -628,6 +687,19 @@ paths:
             type: integer
             default: 0
             minimum: 0
+        - name: q
+          in: query
+          required: false
+          description: 按用户名或 UUID 模糊搜索
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          description: 按账号状态筛选（active / inactive / banned）
+          schema:
+            type: string
+            enum: [active, inactive, banned]
       responses:
         '200':
           description: 成功返回玩家列表
@@ -795,6 +867,75 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/overview:
+    get:
+      tags: [Admin]
+      summary: 获取管理端概览统计（用户状态分布、在线人数与存储后端）
+      security:
+        - AdminCookieAuth: []
+      responses:
+        '200':
+          description: 成功返回概览统计
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, totalUsers, activeUsers, inactiveUsers, bannedUsers]
+                properties:
+                  success:
+                    type: boolean
+                  totalUsers:
+                    type: integer
+                  activeUsers:
+                    type: integer
+                  inactiveUsers:
+                    type: integer
+                  bannedUsers:
+                    type: integer
+                  onlinePlayers:
+                    type: integer
+                  maxPlayers:
+                    type: integer
+                  storageBackend:
+                    type: string
+
+  /api/admin/shop/update:
+    post:
+      tags: [Admin]
+      summary: 编辑已有积分商城商品
+      security:
+        - AdminCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, name, itemId, amount, points]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                itemId:
+                  type: string
+                amount:
+                  type: integer
+                points:
+                  type: integer
+                stock:
+                  type: integer
+                  nullable: true
+                description:
+                  type: string
+      responses:
+        '200':
+          description: 更新成功
+        '400':
+          description: 参数错误或物品 ID 无法识别
+        '404':
+          description: 商品不存在
 
   /api/admin/shop/delete:
     post:
@@ -1327,3 +1468,14 @@ components:
           type: boolean
         allowRegistration:
           type: boolean
+        requireActivation:
+          type: boolean
+        announcementEnabled:
+          type: boolean
+        announcementLevel:
+          type: string
+          enum: [info, warning, important]
+        announcementTitle:
+          type: string
+        announcementContent:
+          type: string

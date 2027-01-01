@@ -226,15 +226,41 @@ public class GbcServiceTest {
             assertTrue(cfgUpdate.getJSONObject("config").getBoolean("signInEnabled"));
             assertTrue(cfgUpdate.getJSONObject("config").getBoolean("shopEnabled"));
 
-            // 玩家注册、登录、签到与购买
+            // 玩家自助注册默认待激活，未激活前无法登录；管理员激活后可正常登录、签到与购买
             JSONObject reg = httpJson("POST", base + "/api/auth/register",
                     "{\"username\":\"WebUser1\",\"password\":\"pass1234\"}", null);
             assertTrue(reg.getBoolean("success"));
+            assertTrue(reg.getBoolean("requireActivation"));
+            assertEquals("inactive", reg.getJSONObject("user").getString("status"));
+
+            HttpResp blockedLogin = httpRaw("POST", base + "/api/auth/login",
+                    "{\"username\":\"WebUser1\",\"password\":\"pass1234\"}", null);
+            assertEquals(403, blockedLogin.status);
+
+            JSONObject activateResp = httpJson("POST", base + "/api/admin/users/action",
+                    "{\"action\":\"activate\",\"username\":\"WebUser1\"}", adminLogin.cookie);
+            assertTrue(activateResp.getBoolean("success"));
 
             HttpResp loginResp = httpRaw("POST", base + "/api/auth/login",
                     "{\"username\":\"WebUser1\",\"password\":\"pass1234\"}", null);
             assertEquals(200, loginResp.status);
             assertNotNull(loginResp.cookie);
+
+            // 关闭 requireActivation 后，新注册账号直接激活并可立即登录
+            JSONObject toggleActivation = httpJson("POST", base + "/api/admin/config",
+                    "{\"requireActivation\":false}", adminLogin.cookie);
+            assertTrue(toggleActivation.getBoolean("success"));
+            assertFalse(toggleActivation.getJSONObject("config").getBoolean("requireActivation"));
+
+            JSONObject reg2 = httpJson("POST", base + "/api/auth/register",
+                    "{\"username\":\"WebUser2\",\"password\":\"pass1234\"}", null);
+            assertTrue(reg2.getBoolean("success"));
+            assertFalse(reg2.getBoolean("requireActivation"));
+            assertEquals("active", reg2.getJSONObject("user").getString("status"));
+
+            HttpResp loginResp2 = httpRaw("POST", base + "/api/auth/login",
+                    "{\"username\":\"WebUser2\",\"password\":\"pass1234\"}", null);
+            assertEquals(200, loginResp2.status);
 
             JSONObject sign = httpJson("POST", base + "/api/player/sign", "{}", loginResp.cookie);
             assertTrue(sign.getBoolean("success"));
@@ -846,21 +872,26 @@ public class GbcServiceTest {
         web.start();
         try {
             String base = "http://127.0.0.1:" + port;
-            assertEquals(200, httpRaw("GET", base + "/app.css", null, null).status);
-            assertEquals(200, httpRaw("GET", base + "/secret-panel/app.css", null, null).status);
+            assertEquals(200, httpRaw("GET", base + "/theme.css", null, null).status);
+            assertEquals(200, httpRaw("GET", base + "/secret-panel/theme.css", null, null).status);
+            assertEquals(200, httpRaw("GET", base + "/secret-panel/admin.css", null, null).status);
+            assertEquals(200, httpRaw("GET", base + "/vendor/fontawesome/webfonts/fa-solid-900.woff2", null, null).status);
+
+            HttpResp pubCfgResp = httpRaw("GET", base + "/api/public-config", null, null);
+            assertEquals(200, pubCfgResp.status);
+            assertTrue(new JSONObject(pubCfgResp.body).has("announcement"));
 
             HttpResp indexResp = httpRaw("GET", base + "/", null, null);
             assertEquals(200, indexResp.status);
-            assertTrue(indexResp.body.contains("href=\"app.css\""));
-            assertTrue(indexResp.body.contains("href=\"admin\""));
-            assertTrue(indexResp.body.contains("api('api/status')"));
-            assertFalse(indexResp.body.contains("api('/api/"));
+            assertTrue(indexResp.body.contains("href=\"theme.css\""));
+            assertTrue(indexResp.body.contains("src=\"player.js\""));
+            assertFalse(indexResp.body.contains("href=\"admin\""));
+            assertFalse(indexResp.body.contains("secret-panel"));
 
             HttpResp adminResp = httpRaw("GET", base + "/secret-panel/", null, null);
             assertEquals(200, adminResp.status);
-            assertTrue(adminResp.body.contains("href=\"app.css\""));
-            assertTrue(adminResp.body.contains("const BASE ="));
-            assertFalse(adminResp.body.contains("api('/api/"));
+            assertTrue(adminResp.body.contains("href=\"theme.css\""));
+            assertTrue(adminResp.body.contains("src=\"admin.js\""));
             assertFalse(adminResp.body.contains("??"));
         } finally {
             web.stop();

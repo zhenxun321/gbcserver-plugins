@@ -290,4 +290,44 @@ public class JsonRepositoryTest {
             assertTrue(service.verifyAdminLogin("rootadmin", "RootPass1234"));
         }
     }
+
+    @Test
+    public void testFilteredUsersOverviewShopUpdateAndRefreshAuth() throws Exception {
+        File dataDir = tempFolder.newFolder("v040_features");
+        PluginSettings settings = createEnabledSettings(true, "json");
+
+        try (GbcRepository repo = StorageFactory.open(dataDir, settings, TEST_LOGGER)) {
+            GbcService service = new GbcService(repo, settings);
+            service.registerPlayer("Alice_One", "pass123456", "active");
+            service.registerPlayer("Bob_Pending", "pass123456", "inactive");
+            service.registerPlayer("Carol_Ban", "pass123456", "active");
+            service.updateUserStatus("Carol_Ban", "banned");
+
+            assertEquals(3, service.countUsersFiltered("", ""));
+            assertEquals(1, service.countUsersFiltered("alice", "active"));
+            assertEquals(1, service.countUsersFiltered("", "inactive"));
+            assertEquals(1, service.countUsersFiltered("", "banned"));
+            assertEquals("Alice_One", service.listUsersFiltered("alice", "active", 20, 0).get(0).name);
+
+            Models.OverviewStats stats = service.getOverviewStats();
+            assertEquals(3, stats.totalUsers);
+            assertEquals(1, stats.activeUsers);
+            assertEquals(1, stats.inactiveUsers);
+            assertEquals(1, stats.bannedUsers);
+
+            assertFalse(service.checkPreLogin("Alice_One").allowed);
+            assertNotNull(service.refreshPlayerWebAuth("Alice_One"));
+            assertTrue(service.checkPreLogin("Alice_One").allowed);
+
+            Models.ShopItem created = service.addShopItem("铁锭", "minecraft:iron_ingot", 8, 20, 10, "旧说明");
+            Models.ShopItem updated = service.updateShopItem(created.id, "精炼铁锭", "minecraft:iron_block", 2, 50, null, "新说明");
+            assertNotNull(updated);
+            assertEquals("精炼铁锭", updated.name);
+            assertEquals("minecraft:iron_block", updated.itemId);
+            assertEquals(2, updated.amount);
+            assertEquals(50, updated.points);
+            assertNull(updated.stock);
+            assertEquals("新说明", updated.description);
+        }
+    }
 }

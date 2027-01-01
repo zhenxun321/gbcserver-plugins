@@ -1,351 +1,644 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GBC 玩家门户</title>
-  <link rel="stylesheet" href="app.css">
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span id="site-title">GBC Minecraft Server</span>
-      <span class="badge ok" id="online-badge">加载中...</span>
-    </div>
-    <div class="row">
-      <span class="muted" id="nav-user"></span>
-      <button class="btn secondary sm hidden" id="logout-btn" onclick="logout()">退出登录</button>
-      <a class="muted" id="admin-link" href="admin">管理端</a>
-      <button class="btn secondary sm" type="button" data-language-toggle>EN</button>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="card" id="status-card">
-      <div class="row" style="justify-content: space-between;">
-        <div>
-          <h2 style="margin-bottom:4px;">服务器实时状态</h2>
-          <div class="muted" id="server-motd">读取服务端信息...</div>
-        </div>
-        <div class="muted" id="server-version"></div>
-      </div>
-      <div id="online-players" class="muted" style="margin-top:8px;"></div>
-    </section>
-
-    <section class="card" id="auth-card">
-      <div class="tabs">
-        <button class="tab-btn active" id="tab-login" onclick="switchAuth('login')">玩家登录</button>
-        <button class="tab-btn" id="tab-register" onclick="switchAuth('register')">注册账号</button>
-      </div>
-      <div id="login-box">
-        <div class="row">
-          <div class="field"><label>游戏用户名</label><input id="login-user" autocomplete="username"></div>
-          <div class="field"><label>密码</label><input id="login-pass" type="password" autocomplete="current-password"></div>
-        </div>
-        <button class="btn" onclick="doLogin()">登录并获取进服白名单授权</button>
-        <p class="muted" style="margin-top:8px;">提示：尚未设置密码的账号可在游戏内运行 <code>/gbc passwd &lt;密码&gt;</code> 首次设置；已设密码请在此登录后修改。</p>
-      </div>
-      <div id="register-box" class="hidden">
-        <div class="row">
-          <div class="field"><label>游戏用户名 (3-16位字母数字下划线)</label><input id="reg-user"></div>
-          <div class="field"><label>密码 (6-72位)</label><input id="reg-pass" type="password"></div>
-        </div>
-        <button class="btn" onclick="doRegister()">注册</button>
-      </div>
-    </section>
-
-    <section id="portal-section" class="hidden">
-      <div class="grid">
-        <div class="card">
-          <div class="muted">白名单与账号状态</div>
-          <div class="stat-value" id="stat-status">已激活</div>
-          <div class="muted" id="stat-auth"></div>
-        </div>
-        <div class="card hidden" id="card-points">
-          <div class="muted">当前积分</div>
-          <div class="stat-value" id="stat-points">0</div>
-          <div class="muted" id="stat-last-sign"></div>
-        </div>
-        <div class="card hidden" id="card-sign">
-          <div class="muted">累计签到 / 连续签到</div>
-          <div class="stat-value" id="stat-days">0 / 0 天</div>
-          <div style="margin-top:10px;"><button class="btn sm" onclick="doSign()">每日签到</button></div>
-          <div class="history-chips" id="sign-history"></div>
-        </div>
-        <div class="card">
-          <div class="muted">累计在线时长</div>
-          <div class="stat-value" id="stat-time">0 小时</div>
-          <div class="muted" id="stat-wl-mode"></div>
-        </div>
-      </div>
-
-      <div class="tabs">
-        <button class="tab-btn hidden" id="nav-tab-shop" onclick="switchPanel('shop', this)">积分商城</button>
-        <button class="tab-btn hidden" id="nav-tab-coupon" onclick="switchPanel('coupon', this)">兑换码</button>
-        <button class="tab-btn hidden" id="nav-tab-leaderboard" onclick="switchPanel('leaderboard', this)">排行榜</button>
-        <button class="tab-btn active" id="nav-tab-security" onclick="switchPanel('security', this)">修改密码</button>
-      </div>
-
-      <div class="card hidden" id="panel-shop">
-        <h3>积分商城（购买后在线立即发货，离线则下次进服自动领取）</h3>
-        <div class="grid" id="shop-list"></div>
-      </div>
-
-      <div class="card hidden" id="panel-coupon">
-        <h3>使用兑换码</h3>
-        <div class="row">
-          <div class="field"><input id="coupon-code" placeholder="输入兑换码"></div>
-          <button class="btn" onclick="redeemCoupon()">立即兑换</button>
-        </div>
-      </div>
-
-      <div class="card hidden" id="panel-leaderboard">
-        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-          <h3 style="margin:0;">玩家排行榜</h3>
-          <div class="row">
-            <button class="btn secondary sm" onclick="loadLeaderboard('points')">按积分</button>
-            <button class="btn secondary sm" onclick="loadLeaderboard('time')">按在线时长</button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>排名</th><th>玩家</th><th>积分</th><th>签到天数</th><th>在线时长</th></tr></thead>
-            <tbody id="lb-body"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card" id="panel-security">
-        <h3>修改网页登录密码</h3>
-        <div class="row">
-          <div class="field"><label>原密码</label><input id="old-pass" type="password"></div>
-          <div class="field"><label>新密码 (6-72位)</label><input id="new-pass" type="password"></div>
-        </div>
-        <button class="btn" onclick="changePassword()">保存新密码</button>
-      </div>
-    </section>
-  </main>
-
-  <div class="toast" id="toast"></div>
-
-  <script src="i18n-player.js"></script>
-  <script src="i18n.js"></script>
-  <script>
-    let siteFeatures = {
-      whitelistMode: 'web_auth',
-      signInEnabled: false,
-      shopEnabled: false,
-      couponEnabled: false,
-      leaderboardEnabled: false,
-      allowRegistration: true
-    };
-
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(window.__t);
-      window.__t = setTimeout(() => el.style.display = 'none', 3200);
-    }
-    function esc(s) {
-      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-    function fmtTime(ms) {
-      const s = Math.floor((ms || 0) / 1000);
-      return Math.floor(s / 3600) + ' 小时 ' + Math.floor((s % 3600) / 60) + ' 分钟';
-    }
-    async function api(url, opts) {
-      try {
-        const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
-        const text = await res.text();
-        try {
-          return text ? JSON.parse(text) : { success: res.ok };
-        } catch (e) {
-          return { success: false, message: '服务端返回了非 JSON 响应 (HTTP ' + res.status + ')' };
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
+    <meta content="#F6F7F6" name="theme-color">
+    <title>玩家门户 | GBC Minecraft Server</title>
+    <link href="images/logo.png" rel="icon" type="image/png">
+    <link href="vendor/fontawesome/css/fontawesome.min.css" rel="stylesheet">
+    <link href="vendor/fontawesome/css/solid.min.css" rel="stylesheet">
+    <script src="theme.js"></script>
+    <script defer src="i18n-player.js"></script>
+    <script defer src="i18n.js"></script>
+    <link href="system-redesign.css" rel="stylesheet">
+    <link href="interaction-effects.css" rel="stylesheet">
+    <link href="theme.css" rel="stylesheet">
+    <link href="visual-polish.css" rel="stylesheet">
+    <link href="material.css" rel="stylesheet">
+    <link href="shell-layout.css" rel="stylesheet">
+    <script src="interaction-effects.js"></script>
+    <style>
+        .system-page .login-toolbar { justify-content: flex-end; }
+        .server-live-box {
+            margin-top: 16px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.04);
+            border: 1px solid rgba(148, 163, 184, 0.22);
         }
-      } catch (e) {
-        return { success: false, message: '网络请求失败，请检查服务端连接' };
-      }
-    }
-    function switchAuth(tab) {
-      document.getElementById('login-box').classList.toggle('hidden', tab !== 'login');
-      document.getElementById('register-box').classList.toggle('hidden', tab !== 'register');
-      document.getElementById('tab-login').classList.toggle('active', tab === 'login');
-      document.getElementById('tab-register').classList.toggle('active', tab === 'register');
-    }
-    function switchPanel(name, btn) {
-      ['shop','coupon','leaderboard','security'].forEach(p => {
-        document.getElementById('panel-' + p).classList.toggle('hidden', p !== name);
-      });
-      document.querySelectorAll('#portal-section .tab-btn').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      if (name === 'shop' && siteFeatures.shopEnabled) loadShop();
-      if (name === 'leaderboard' && siteFeatures.leaderboardEnabled) loadLeaderboard('points');
-    }
-    function applyFeatureVisibility() {
-      const showPoints = siteFeatures.signInEnabled || siteFeatures.shopEnabled;
-      document.getElementById('card-points').classList.toggle('hidden', !showPoints);
-      document.getElementById('card-sign').classList.toggle('hidden', !siteFeatures.signInEnabled);
-      document.getElementById('nav-tab-shop').classList.toggle('hidden', !siteFeatures.shopEnabled);
-      document.getElementById('nav-tab-coupon').classList.toggle('hidden', !siteFeatures.couponEnabled);
-      document.getElementById('nav-tab-leaderboard').classList.toggle('hidden', !siteFeatures.leaderboardEnabled);
+        [data-theme="dark"] .server-live-box {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(148, 163, 184, 0.16);
+        }
+        .server-live-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .server-live-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(34, 197, 94, 0.14);
+            color: #16a34a;
+        }
+        [data-theme="dark"] .server-live-pill { color: #4ade80; }
+        .server-live-meta {
+            font-size: 13px;
+            opacity: 0.8;
+            line-height: 1.55;
+            word-break: break-word;
+        }
+        .player-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        .player-chip {
+            font-size: 12px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.12);
+            color: inherit;
+        }
+        .history-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        .history-chip {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            background: rgba(14, 165, 233, 0.12);
+            border: 1px solid rgba(14, 165, 233, 0.24);
+        }
+        .gbc-inline-note {
+            margin-top: 12px;
+            font-size: 12.5px;
+            line-height: 1.6;
+            opacity: 0.78;
+        }
+        .gbc-form-card {
+            max-width: 520px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .gbc-empty-state {
+            text-align: center;
+            padding: 36px 16px;
+            opacity: 0.72;
+        }
+        .gbc-empty-state i {
+            font-size: 28px;
+            margin-bottom: 10px;
+            display: block;
+            opacity: 0.65;
+        }
+        .shop-card-item {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px;
+            border-radius: 16px;
+            background: var(--card-bg, rgba(255, 255, 255, 0.85));
+            border: 1px solid var(--border-color, rgba(148, 163, 184, 0.22));
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .shop-card-item:hover { transform: translateY(-2px); }
+        .shop-card-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .shop-card-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            object-fit: contain;
+            background: rgba(148, 163, 184, 0.12);
+            padding: 6px;
+            flex-shrink: 0;
+        }
+        .shop-card-title { font-weight: 700; font-size: 15px; }
+        .shop-card-sub { font-size: 12px; opacity: 0.72; margin-top: 2px; word-break: break-all; }
+        .shop-card-desc { font-size: 13px; opacity: 0.82; line-height: 1.5; }
+        .shop-card-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .shop-price-tag { font-weight: 700; font-size: 15px; color: var(--primary-color, #0284c7); }
+        .shop-stock-tag { font-size: 12px; opacity: 0.72; }
+        .lb-tabs { display: flex; gap: 8px; }
+        .rank-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 12px;
+            background: rgba(148, 163, 184, 0.16);
+        }
+        .rank-badge.rank-1 { background: rgba(250, 204, 21, 0.24); color: #b45309; }
+        .rank-badge.rank-2 { background: rgba(148, 163, 184, 0.28); color: #475569; }
+        .rank-badge.rank-3 { background: rgba(249, 115, 22, 0.22); color: #c2410c; }
+        [data-theme="dark"] .rank-badge.rank-1 { color: #fde047; }
+        [data-theme="dark"] .rank-badge.rank-2 { color: #e2e8f0; }
+        [data-theme="dark"] .rank-badge.rank-3 { color: #fdba74; }
+    </style>
+</head>
 
-      const modeMap = { web_auth: '网页授权白名单', static: '静态白名单', off: '白名单已关闭' };
-      document.getElementById('stat-wl-mode').textContent = '模式: ' + (modeMap[siteFeatures.whitelistMode] || siteFeatures.whitelistMode);
+<body class="loading system-page">
+    <div id="page-splash">
+        <div aria-label="系统启动中" class="ba-loader" role="status">
+            <span class="ba-loader-ring"></span>
+            <span class="ba-loader-orbit"></span>
+            <span class="ba-loader-core"></span>
+            <span class="ba-loader-label">SYSTEM START</span>
+        </div>
+    </div>
 
-      if (siteFeatures.shopEnabled) {
-        switchPanel('shop', document.getElementById('nav-tab-shop'));
-      } else if (siteFeatures.couponEnabled) {
-        switchPanel('coupon', document.getElementById('nav-tab-coupon'));
-      } else if (siteFeatures.leaderboardEnabled) {
-        switchPanel('leaderboard', document.getElementById('nav-tab-leaderboard'));
-      } else {
-        switchPanel('security', document.getElementById('nav-tab-security'));
-      }
-    }
-    async function loadStatus() {
-      const data = await api('api/status');
-      if (!data.success) return;
-      siteFeatures = {
-        whitelistMode: data.whitelistMode || 'web_auth',
-        signInEnabled: !!data.signInEnabled,
-        shopEnabled: !!data.shopEnabled,
-        couponEnabled: !!data.couponEnabled,
-        leaderboardEnabled: !!data.leaderboardEnabled,
-        allowRegistration: data.allowRegistration !== false
-      };
-      document.getElementById('site-title').textContent = data.serverName;
-      if (window.GBCI18N) window.GBCI18N.setTitle(data.serverName + ' - 玩家门户');
-      else document.title = data.serverName + ' - 玩家门户';
-      document.getElementById('online-badge').textContent = '在线 ' + data.onlinePlayers + ' / ' + data.maxPlayers;
-      document.getElementById('server-motd').textContent = data.motd || 'Minecraft Server Online';
-      document.getElementById('server-version').textContent = data.version || '';
-      document.getElementById('online-players').textContent = data.players && data.players.length
-        ? '当前在线玩家: ' + data.players.join(', ')
-        : '当前暂无玩家在线';
-      document.getElementById('tab-register').classList.toggle('hidden', !siteFeatures.allowRegistration);
-      document.getElementById('admin-link').classList.toggle('hidden', data.defaultAdminPath === false);
-      applyFeatureVisibility();
-    }
-    async function loadMe() {
-      const data = await api('api/player/me');
-      if (!data.success) {
-        document.getElementById('auth-card').classList.remove('hidden');
-        document.getElementById('portal-section').classList.add('hidden');
-        document.getElementById('logout-btn').classList.add('hidden');
-        document.getElementById('nav-user').textContent = '';
-        return;
-      }
-      const u = data.user;
-      document.getElementById('auth-card').classList.add('hidden');
-      document.getElementById('portal-section').classList.remove('hidden');
-      document.getElementById('logout-btn').classList.remove('hidden');
-      document.getElementById('nav-user').textContent = u.name;
-      document.getElementById('stat-status').textContent = u.status === 'active' ? '可进服' : u.status;
-      document.getElementById('stat-points').textContent = u.points;
-      document.getElementById('stat-days').textContent = u.totalDays + ' / ' + u.consecutiveDays + ' 天';
-      document.getElementById('stat-time').textContent = fmtTime(u.onlineTimeMs);
-      document.getElementById('stat-last-sign').textContent = u.lastSign ? ('上次签到: ' + u.lastSign) : '尚未签到';
-      const locale = window.GBCI18N ? window.GBCI18N.locale() : undefined;
-      document.getElementById('stat-auth').textContent = u.authorizedUntil > Date.now()
-        ? '白名单授权有效至 ' + new Date(u.authorizedUntil).toLocaleTimeString(locale)
-        : '重新登录可刷新白名单进服授权';
-      applyFeatureVisibility();
-      if (siteFeatures.signInEnabled) {
-        loadSignHistory();
-      } else {
-        document.getElementById('sign-history').innerHTML = '';
-      }
-    }
-    async function loadSignHistory() {
-      const box = document.getElementById('sign-history');
-      const data = await api('api/player/sign-history');
-      if (!data.success || !Array.isArray(data.dates) || !data.dates.length) {
-        box.innerHTML = '<span class="muted">近期暂无签到记录</span>';
-        return;
-      }
-      const recent = data.dates.slice(0, 7);
-      box.innerHTML = '<span class="muted">近期签到:</span>' + recent.map(d => `<span class="badge">${esc(d)}</span>`).join('');
-    }
-    async function doLogin() {
-      const username = document.getElementById('login-user').value.trim();
-      const password = document.getElementById('login-pass').value;
-      const data = await api('api/auth/login', { method:'POST', body: JSON.stringify({username, password}) });
-      toast(data.message || (data.success ? '登录成功' : '登录失败'));
-      if (data.success) loadMe();
-    }
-    async function doRegister() {
-      const username = document.getElementById('reg-user').value.trim();
-      const password = document.getElementById('reg-pass').value;
-      const data = await api('api/auth/register', { method:'POST', body: JSON.stringify({username, password}) });
-      toast(data.message || '操作完成');
-      if (data.success) switchAuth('login');
-    }
-    async function logout() {
-      await api('api/auth/logout', { method:'POST' });
-      loadMe();
-    }
-    async function doSign() {
-      const data = await api('api/player/sign', { method:'POST' });
-      toast(data.message || '操作完成');
-      if (data.success) loadMe();
-    }
-    async function loadShop() {
-      const data = await api('api/shop/items');
-      const box = document.getElementById('shop-list');
-      if (!data.success || !data.items.length) {
-        box.innerHTML = '<div class="muted">暂无上架商品</div>';
-        return;
-      }
-      box.innerHTML = data.items.map(it => `
-        <div class="card" style="margin:0;">
-          <div style="font-weight:700;"><span data-user-content>${esc(it.name)}</span> <span class="badge">x${it.amount}</span></div>
-          <div class="muted" style="margin:4px 0;" data-user-content>${esc(it.itemId)}</div>
-          <div class="muted" data-user-content>${esc(it.description || '')}</div>
-          <div class="row" style="justify-content:space-between;margin-top:12px;">
-            <strong>${it.points} 积分 · ${it.stock == null ? '无限库存' : ('库存 ' + it.stock)}</strong>
-            <button class="btn sm" data-buy-id="${esc(it.id)}">购买</button>
-          </div>
-        </div>`).join('');
-    }
-    document.getElementById('shop-list').addEventListener('click', (ev) => {
-      const btn = ev.target.closest('button[data-buy-id]');
-      if (btn) buyItem(btn.dataset.buyId);
-    });
-    async function buyItem(itemId) {
-      const data = await api('api/shop/purchase', { method:'POST', body: JSON.stringify({itemId}) });
-      toast(data.message || '操作完成');
-      if (data.success) { loadMe(); loadShop(); }
-    }
-    async function redeemCoupon() {
-      const code = document.getElementById('coupon-code').value.trim();
-      const data = await api('api/coupon/redeem', { method:'POST', body: JSON.stringify({code}) });
-      toast(data.message || '操作完成');
-      if (data.success) document.getElementById('coupon-code').value = '';
-    }
-    async function loadLeaderboard(sort) {
-      const data = await api('api/leaderboard?sort=' + encodeURIComponent(sort));
-      const tbody = document.getElementById('lb-body');
-      tbody.innerHTML = (data.entries || []).map(e => `
-        <tr>
-          <td>#${e.rank}</td>
-          <td data-user-content>${esc(e.name)}</td>
-          <td>${e.points}</td>
-          <td>${e.totalDays}</td>
-          <td>${fmtTime(e.onlineTimeMs)}</td>
-        </tr>`).join('') || '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
-    }
-    async function changePassword() {
-      const oldPassword = document.getElementById('old-pass').value;
-      const newPassword = document.getElementById('new-pass').value;
-      const data = await api('api/auth/password', { method:'POST', body: JSON.stringify({oldPassword, newPassword}) });
-      toast(data.message || '操作完成');
-      if (data.success) {
-        document.getElementById('old-pass').value = '';
-        document.getElementById('new-pass').value = '';
-      }
-    }
-    loadStatus().then(loadMe);
-  </script>
+    <div id="app">
+        <div class="notification" id="notification"></div>
+        <div class="loading-overlay" id="loading-overlay">
+            <div aria-label="正在同步数据" class="ba-loader" role="status">
+                <span class="ba-loader-ring"></span>
+                <span class="ba-loader-orbit"></span>
+                <span class="ba-loader-core"></span>
+                <span class="ba-loader-label">DATA SYNC</span>
+            </div>
+        </div>
+
+        <!-- 玩家登录界面 -->
+        <section class="login-container" id="login-page" aria-labelledby="login-title">
+            <div class="login-decoration" aria-hidden="true">
+                <span class="scene-block scene-block-one"></span>
+                <span class="scene-block scene-block-two"></span>
+                <span class="scene-block scene-block-three"></span>
+                <span class="scene-block scene-block-four"></span>
+            </div>
+            <header class="login-toolbar">
+                <div class="login-toolbar-actions">
+                    <button aria-label="系统公告" class="announcement-bell-btn" id="login-announcement-bell-btn" onclick="openAnnouncementModal()" title="查看系统公告" type="button" hidden>
+                        <svg aria-hidden="true" class="announcement-bell-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5a1.5 1.5 0 0 1 3 0"></path><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17s-2.5-2-2.5-8"></path><path d="M9.5 17.5a2.5 2.5 0 0 0 5 0"></path></svg>
+                        <span class="announcement-unread-dot" aria-hidden="true"></span>
+                    </button>
+                    <button aria-label="切换深浅主题" class="login-theme-button" data-theme-toggle="" title="切换深浅主题" type="button">
+                        <i aria-hidden="true" class="fas fa-circle-half-stroke"></i>
+                    </button>
+                    <button class="language-toggle" data-language-toggle type="button" aria-label="Switch language" title="Switch language">EN</button>
+                </div>
+            </header>
+            <div class="login-card">
+                <div class="login-logo">
+                    <img alt="" class="login-logo-image" src="images/logo.png">
+                    <span class="login-logo-kicker">GBC PLAYER PORTAL</span>
+                    <h1 id="login-title">GBC Minecraft Server</h1>
+                    <p>玩家登录</p>
+                </div>
+                <div class="login-form">
+                    <div class="group has-icon">
+                        <span aria-hidden="true" class="field-icon"><i class="fas fa-user"></i></span>
+                        <input autocomplete="username" class="input" id="login-username" placeholder=" " title="请输入游戏用户名" type="text">
+                        <span class="highlight"></span><span class="bar"></span>
+                        <label for="login-username">游戏用户名</label>
+                    </div>
+                    <div class="group has-icon has-toggle">
+                        <span aria-hidden="true" class="field-icon"><i class="fas fa-lock"></i></span>
+                        <input autocomplete="current-password" class="input" id="login-password" placeholder=" " title="请输入密码" type="password">
+                        <button aria-label="显示密码" class="password-toggle" onclick="togglePasswordVisibility(this)" title="显示 / 隐藏密码" type="button"><i aria-hidden="true" class="fas fa-eye"></i></button>
+                        <span class="highlight"></span><span class="bar"></span>
+                        <label for="login-password">密码</label>
+                    </div>
+                    <button class="login-button" id="player-login-btn" onclick="doPlayerLogin()" type="button">登录并获取进服授权</button>
+                    <p class="gbc-inline-note">尚未设置密码的账号可在游戏内运行 <code>/gbc passwd &lt;密码&gt;</code> 首次设置。</p>
+                    <div class="register-link" id="register-link-wrap">
+                        没有账号？<button class="register-action" onclick="openRegisterModal()" type="button">立即注册</button>
+                    </div>
+                </div>
+            </div>
+            <p class="login-footer" id="login-footer">© GBC Minecraft Server</p>
+        </section>
+
+        <!-- 系统公告弹窗 -->
+        <div aria-hidden="true" class="modal" id="announcement-modal" onclick="if (event.target === this) closeAnnouncementModal()" style="display: none;">
+            <div aria-labelledby="announcement-modal-title" aria-modal="true" class="modal-content announcement-modal-content" role="dialog">
+                <button aria-label="关闭" title="关闭" class="close-button" onclick="closeAnnouncementModal()" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header announcement-modal-header">
+                    <span class="modal-heading-icon" id="announcement-modal-icon-wrap" aria-hidden="true"><i id="announcement-modal-icon" class="fas fa-bullhorn"></i></span>
+                    <div class="announcement-modal-heading">
+                        <span class="announcement-level-badge" id="announcement-modal-badge">公告通知</span>
+                        <h2 id="announcement-modal-title">系统公告</h2>
+                    </div>
+                </div>
+                <div class="modal-body announcement-modal-body">
+                    <div class="announcement-content" id="announcement-modal-content"></div>
+                </div>
+                <div class="modal-footer announcement-modal-footer">
+                    <button class="login-button" id="announcement-confirm-btn" onclick="closeAnnouncementModal()" type="button">我知道了</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 注册弹窗 -->
+        <div aria-hidden="true" class="modal" id="register-modal" onclick="if (event.target === this) closeRegisterModal()" style="display: none;">
+            <div aria-labelledby="register-modal-title" aria-modal="true" class="modal-content" role="dialog">
+                <button aria-label="关闭" title="关闭" class="close-button" onclick="closeRegisterModal()" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header">
+                    <span class="modal-heading-icon" aria-hidden="true"><i class="fas fa-user-plus"></i></span>
+                    <h2 id="register-modal-title">注册新账号</h2>
+                </div>
+                <div class="modal-body">
+                    <div class="auth-form">
+                        <div class="group">
+                            <input autocomplete="username" class="input" id="reg-username" placeholder=" " title="请输入游戏用户名" type="text">
+                            <span class="highlight"></span><span class="bar"></span>
+                            <label for="reg-username">游戏用户名 (3-16位字母数字下划线)</label>
+                        </div>
+                        <div class="group">
+                            <input autocomplete="new-password" class="input" id="reg-password" placeholder=" " title="请输入密码" type="password">
+                            <span class="highlight"></span><span class="bar"></span>
+                            <label for="reg-password">密码 (6-72位)</label>
+                        </div>
+                        <div class="group">
+                            <input autocomplete="new-password" class="input" id="reg-password-confirm" placeholder=" " title="请再次输入密码" type="password">
+                            <span class="highlight"></span><span class="bar"></span>
+                            <label for="reg-password-confirm">确认密码</label>
+                        </div>
+                        <div class="dialog-actions">
+                            <button class="server-button" onclick="closeRegisterModal()" type="button">取消</button>
+                            <button class="login-button" onclick="doPlayerRegister()" type="button">注册</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 购买确认弹窗 -->
+        <div aria-hidden="true" class="modal" id="purchase-modal" onclick="if (event.target === this) closePurchaseModal()" style="display: none;">
+            <div aria-labelledby="purchase-modal-title" aria-modal="true" class="modal-content" role="dialog">
+                <button aria-label="关闭" title="关闭" class="close-button" onclick="closePurchaseModal()" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header">
+                    <span class="modal-heading-icon" aria-hidden="true"><i class="fas fa-cart-shopping"></i></span>
+                    <h2 id="purchase-modal-title">确认兑换商品</h2>
+                </div>
+                <div class="modal-body">
+                    <p id="purchase-modal-desc"></p>
+                    <div class="dialog-actions" style="margin-top: 18px;">
+                        <button class="server-button" onclick="closePurchaseModal()" type="button">取消</button>
+                        <button class="login-button" id="purchase-confirm-btn" onclick="confirmPurchase()" type="button">确认购买</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 玩家主界面 -->
+        <div class="main-system" id="main-system">
+            <nav aria-label="玩家导航" class="sidebar">
+                <div class="sidebar-header">
+                    <div class="sidebar-brand">
+                        <img alt="" class="sidebar-logo" height="44" src="images/logo.png" width="44">
+                        <div class="sidebar-brand-copy">
+                            <h2 id="sidebar-brand-title">GBC Minecraft Server</h2>
+                            <p>玩家门户</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="nav-item active" data-page="user-center" onclick="switchPage('user-center')">
+                    <i aria-hidden="true" class="fas fa-user nav-icon"></i>
+                    <span class="nav-text">账户概览</span>
+                </div>
+                <div class="nav-item" id="nav-sign-page" data-page="sign-page" onclick="switchPage('sign-page')" hidden>
+                    <i aria-hidden="true" class="fas fa-calendar-check nav-icon"></i>
+                    <span class="nav-text">每日签到</span>
+                </div>
+                <div class="nav-item" id="nav-shop" data-page="shop" onclick="switchPage('shop')" hidden>
+                    <i aria-hidden="true" class="fas fa-store nav-icon"></i>
+                    <span class="nav-text">积分商城</span>
+                </div>
+                <div class="nav-item" id="nav-coupon" data-page="coupon" onclick="switchPage('coupon')" hidden>
+                    <i aria-hidden="true" class="fas fa-ticket-alt nav-icon"></i>
+                    <span class="nav-text">兑换码</span>
+                </div>
+                <div class="nav-item" id="nav-leaderboard" data-page="leaderboard" onclick="switchPage('leaderboard')" hidden>
+                    <i aria-hidden="true" class="fas fa-trophy nav-icon"></i>
+                    <span class="nav-text">排行榜</span>
+                </div>
+                <div class="nav-divider"></div>
+                <div class="nav-item" data-page="account" onclick="switchPage('account')">
+                    <i aria-hidden="true" class="fas fa-shield-alt nav-icon"></i>
+                    <span class="nav-text">账号安全</span>
+                </div>
+                <div class="nav-divider"></div>
+                <div aria-label="切换深浅主题" class="nav-item theme-item" data-theme-toggle="" id="theme-toggle-item" role="button" tabindex="0">
+                    <i aria-hidden="true" class="fas fa-circle-half-stroke nav-icon"></i>
+                    <span class="nav-text">深色模式</span>
+                </div>
+                <div class="nav-item" onclick="doPlayerLogout()" role="button" tabindex="0">
+                    <i aria-hidden="true" class="fas fa-arrow-right-from-bracket nav-icon"></i>
+                    <span class="nav-text">退出登录</span>
+                </div>
+            </nav>
+
+            <main class="main-content">
+                <header class="header">
+                    <h1 class="page-title" id="page-title">账户概览</h1>
+                    <div class="header-actions">
+                        <button aria-label="系统公告" class="announcement-bell-btn" id="player-announcement-bell-btn" onclick="openAnnouncementModal()" title="查看系统公告" type="button" hidden>
+                            <svg aria-hidden="true" class="announcement-bell-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5a1.5 1.5 0 0 1 3 0"></path><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17s-2.5-2-2.5-8"></path><path d="M9.5 17.5a2.5 2.5 0 0 0 5 0"></path></svg>
+                            <span class="announcement-unread-dot" aria-hidden="true"></span>
+                        </button>
+                        <button class="language-toggle" data-language-toggle type="button" aria-label="Switch language" title="Switch language">EN</button>
+                        <div class="user-info">
+                            <div class="user-avatar">
+                                <img alt="用户头像" id="user-avatar-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='40' r='20' fill='%233498db'/%3E%3Ccircle cx='50' cy='100' r='40' fill='%233498db'/%3E%3C/svg%3E">
+                            </div>
+                            <div class="user-details">
+                                <div class="user-name" id="username-display">玩家</div>
+                                <div class="user-status" id="user-status">已激活</div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- 账户概览 -->
+                <div class="page-content" id="user-center">
+                    <div class="content-card user-center-card">
+                        <div class="card-header user-center-header">
+                            <div>
+                                <span class="section-kicker">PLAYER OVERVIEW</span>
+                                <h2>账户概览</h2>
+                                <p class="section-description">查看白名单进服授权、实时服务器状态与个人数据</p>
+                            </div>
+                            <button type="button" class="action-button user-center-refresh" onclick="refreshOverview()">
+                                <i aria-hidden="true" class="fas fa-sync-alt"></i>
+                                刷新
+                            </button>
+                        </div>
+                        <div class="user-center-content">
+                            <div class="player-overview">
+                                <section class="connection-panel">
+                                    <div class="connection-heading">
+                                        <div class="connection-icon" aria-hidden="true">
+                                            <i class="fas fa-plug"></i>
+                                        </div>
+                                        <div>
+                                            <span class="section-kicker">WHITELIST ACCESS</span>
+                                            <h3>白名单进服授权</h3>
+                                        </div>
+                                        <div class="server-status" id="auth-status-pill">
+                                            <i class="fas fa-circle" id="auth-status-icon"></i>
+                                            <span id="auth-status-text">检查中</span>
+                                        </div>
+                                    </div>
+                                    <div class="connection-account">
+                                        <span>当前账号</span>
+                                        <strong id="overview-username">--</strong>
+                                    </div>
+                                    <div class="connection-stats">
+                                        <div class="overview-stat">
+                                            <i aria-hidden="true" class="fas fa-clock"></i>
+                                            <span class="stat-label">累计在线</span>
+                                            <span class="stat-value" id="overview-online-time">0 小时</span>
+                                        </div>
+                                        <div class="overview-stat">
+                                            <i aria-hidden="true" class="fas fa-shield"></i>
+                                            <span class="stat-label">白名单模式</span>
+                                            <span class="stat-value" id="overview-wl-mode">网页授权</span>
+                                        </div>
+                                    </div>
+                                    <p class="gbc-inline-note" id="overview-auth-hint"></p>
+                                    <div class="server-actions connection-actions">
+                                        <button type="button" class="server-button primary" id="refresh-auth-btn" onclick="refreshWebAuth()">
+                                            <i aria-hidden="true" class="fas fa-key"></i> 刷新进服授权
+                                        </button>
+                                        <button type="button" class="server-button" onclick="switchPage('account')">修改密码</button>
+                                    </div>
+
+                                    <!-- 本服实时状态卡片 -->
+                                    <div class="server-live-box">
+                                        <div class="server-live-head">
+                                            <strong><i aria-hidden="true" class="fas fa-server"></i> 服务器实时状态</strong>
+                                            <span class="server-live-pill" id="live-online-pill">在线 0 / 0</span>
+                                        </div>
+                                        <div class="server-live-meta" id="live-server-motd">读取服务端信息...</div>
+                                        <div class="server-live-meta" id="live-server-version" style="margin-top:4px;"></div>
+                                        <div class="player-chips" id="live-online-players"></div>
+                                    </div>
+                                </section>
+
+                                <aside class="account-summary-panel">
+                                    <span class="section-kicker">ACCOUNT DATA</span>
+                                    <h3>账户数据</h3>
+                                    <div class="account-summary-list">
+                                        <div id="summary-row-points">
+                                            <span>当前积分</span>
+                                            <strong id="center-user-points">0</strong>
+                                        </div>
+                                        <div id="summary-row-streak">
+                                            <span>连续签到</span>
+                                            <strong><b id="center-sign-streak">0</b> 天</strong>
+                                        </div>
+                                        <div id="summary-row-total-days">
+                                            <span>累计签到</span>
+                                            <strong><b id="center-sign-total">0</b> 天</strong>
+                                        </div>
+                                        <div>
+                                            <span>最后登录</span>
+                                            <strong id="center-last-login">从未登录</strong>
+                                        </div>
+                                    </div>
+                                    <div class="quick-actions">
+                                        <button type="button" class="quick-action" id="quick-sign-btn" onclick="switchPage('sign-page')" hidden>
+                                            <i aria-hidden="true" class="fas fa-calendar-check"></i>
+                                            <span>前往每日签到</span>
+                                            <i aria-hidden="true" class="fas fa-chevron-right"></i>
+                                        </button>
+                                        <button type="button" class="quick-action" id="quick-shop-btn" onclick="switchPage('shop')" hidden>
+                                            <i aria-hidden="true" class="fas fa-store"></i>
+                                            <span>浏览积分商城</span>
+                                            <i aria-hidden="true" class="fas fa-chevron-right"></i>
+                                        </button>
+                                        <button type="button" class="quick-action" id="quick-coupon-btn" onclick="switchPage('coupon')" hidden>
+                                            <i aria-hidden="true" class="fas fa-ticket-alt"></i>
+                                            <span>核销兑换码</span>
+                                            <i aria-hidden="true" class="fas fa-chevron-right"></i>
+                                        </button>
+                                        <button type="button" class="quick-action" onclick="switchPage('account')">
+                                            <i aria-hidden="true" class="fas fa-shield-alt"></i>
+                                            <span>账号安全设置</span>
+                                            <i aria-hidden="true" class="fas fa-chevron-right"></i>
+                                        </button>
+                                    </div>
+                                </aside>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 每日签到 -->
+                <div class="page-content" id="sign-page" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <span class="section-kicker">DAILY CHECK-IN</span>
+                                <h2>每日签到</h2>
+                                <p class="section-description">坚持连续签到可获得递增积分奖励</p>
+                            </div>
+                            <button type="button" class="action-button primary" id="sign-btn" onclick="doSignIn()">
+                                <i aria-hidden="true" class="fas fa-calendar-check"></i>
+                                立即签到
+                            </button>
+                        </div>
+                        <div class="admin-summary-strip">
+                            <div><span>当前积分</span><strong id="sign-stat-points">0</strong></div>
+                            <div><span>连续签到</span><strong id="sign-stat-streak">0 天</strong></div>
+                            <div><span>累计签到</span><strong id="sign-stat-total">0 天</strong></div>
+                            <div><span>最近签到</span><strong id="sign-stat-last">暂无记录</strong></div>
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <h3 style="margin-bottom: 6px;">近期签到记录</h3>
+                            <div class="history-chips" id="sign-history-list"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 积分商城 -->
+                <div class="page-content" id="shop" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header shop-page-header">
+                            <div class="shop-page-heading">
+                                <span class="section-kicker">POINTS SHOP</span>
+                                <h2>积分商城</h2>
+                                <p class="shop-page-subtitle">购买后在线立即发货，离线则下次进服自动领取</p>
+                            </div>
+                            <div class="actions">
+                                <button type="button" class="action-button" onclick="loadShopItems()">
+                                    <i aria-hidden="true" class="fas fa-sync-alt"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+                        <div class="shop-sync-meta">
+                            <span>当前可用积分：<strong id="shop-user-points">0</strong></span>
+                            <span id="shop-item-count">0 件商品</span>
+                        </div>
+                        <div class="shop-controls" style="margin-bottom: 16px;">
+                            <label class="shop-filter">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input id="player-shop-search" type="search" placeholder="搜索商品名称或物品 ID" oninput="renderShopGrid()">
+                            </label>
+                        </div>
+                        <div class="shop-grid" id="shop-items-grid"></div>
+                    </div>
+                </div>
+
+                <!-- 兑换码 -->
+                <div class="page-content" id="coupon" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <span class="section-kicker">COUPON REDEEM</span>
+                                <h2>核销兑换码</h2>
+                                <p class="section-description">输入管理员发放的兑换码领取奖励，离线时下次进服自动发放到背包</p>
+                            </div>
+                        </div>
+                        <div class="gbc-form-card">
+                            <div class="group">
+                                <input class="input" id="coupon-code-input" placeholder=" " title="请输入兑换码" type="text">
+                                <span class="highlight"></span><span class="bar"></span>
+                                <label for="coupon-code-input">兑换码</label>
+                            </div>
+                            <div>
+                                <button type="button" class="login-button" onclick="doRedeemCoupon()">立即兑换</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 排行榜 -->
+                <div class="page-content" id="leaderboard" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <span class="section-kicker">LEADERBOARD</span>
+                                <h2>玩家排行榜</h2>
+                                <p class="section-description">查看服务器积分与在线时长排名</p>
+                            </div>
+                            <div class="lb-tabs">
+                                <button type="button" class="action-button primary" id="lb-btn-points" onclick="loadLeaderboard('points')">按积分</button>
+                                <button type="button" class="action-button" id="lb-btn-time" onclick="loadLeaderboard('time')">按在线时长</button>
+                            </div>
+                        </div>
+                        <div class="user-management">
+                            <table class="user-table">
+                                <thead>
+                                    <tr>
+                                        <th>排名</th>
+                                        <th>玩家</th>
+                                        <th>积分</th>
+                                        <th>签到天数</th>
+                                        <th>在线时长</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="leaderboard-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 账号安全 -->
+                <div class="page-content" id="account" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <span class="section-kicker">ACCOUNT SECURITY</span>
+                                <h2>账号安全</h2>
+                                <p class="section-description">定期更新密码以保护您的游戏账号与白名单授权</p>
+                            </div>
+                        </div>
+                        <div class="gbc-form-card">
+                            <div class="group">
+                                <input autocomplete="current-password" class="input" id="old-password" placeholder=" " title="请输入原密码" type="password">
+                                <span class="highlight"></span><span class="bar"></span>
+                                <label for="old-password">原密码</label>
+                            </div>
+                            <div class="group">
+                                <input autocomplete="new-password" class="input" id="new-password" placeholder=" " title="请输入新密码" type="password">
+                                <span class="highlight"></span><span class="bar"></span>
+                                <label for="new-password">新密码 (6-72位)</label>
+                            </div>
+                            <div class="group">
+                                <input autocomplete="new-password" class="input" id="confirm-new-password" placeholder=" " title="请再次输入新密码" type="password">
+                                <span class="highlight"></span><span class="bar"></span>
+                                <label for="confirm-new-password">确认新密码</label>
+                            </div>
+                            <div>
+                                <button type="button" class="login-button" onclick="doChangePassword()">保存新密码</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script defer src="player.js"></script>
 </body>
 </html>

@@ -1,527 +1,776 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN" data-theme-default="dark" data-theme-storage-key="admin-theme">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GBC 管理员控制台</title>
-  <link rel="stylesheet" href="app.css">
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
+    <meta content="#0A1012" name="theme-color">
+    <title>管理员控制台 | GBC Minecraft Server</title>
+    <link href="images/logo.png" rel="icon" type="image/png">
+    <script src="theme.js"></script>
+    <script defer src="i18n-player.js"></script>
+    <script defer src="i18n-admin.js"></script>
+    <script defer src="i18n.js"></script>
+    <link href="vendor/fontawesome/css/fontawesome.min.css" rel="stylesheet">
+    <link href="vendor/fontawesome/css/solid.min.css" rel="stylesheet">
+    <link href="system-redesign.css" rel="stylesheet">
+    <link href="interaction-effects.css" rel="stylesheet">
+    <link href="theme.css" rel="stylesheet">
+    <link href="visual-polish.css" rel="stylesheet">
+    <link href="admin.css" rel="stylesheet">
+    <link href="material.css" rel="stylesheet">
+    <link href="shell-layout.css" rel="stylesheet">
+    <script src="interaction-effects.js"></script>
+    <style>
+        html .admin-page .content-card {
+            padding: 26px 28px;
+            border: 1px solid var(--line);
+        }
+        @media (max-width: 768px) {
+            html .admin-page .content-card {
+                padding: 18px 16px;
+            }
+        }
+        .admin-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin: 14px 0;
+        }
+        .admin-filter-bar .shop-filter { flex: 1 1 200px; }
+        .admin-pager {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .admin-pager-actions { display: flex; gap: 8px; }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-pill.active { background: rgba(34, 197, 94, 0.16); color: #22c55e; }
+        .status-pill.inactive { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
+        .status-pill.banned { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+        .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .mini-btn {
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .mini-btn:hover { background: rgba(148, 163, 184, 0.14); }
+        .mini-btn.danger { color: #f87171; border-color: rgba(248, 113, 113, 0.35); }
+        .mini-btn.danger:hover { background: rgba(239, 68, 68, 0.14); }
+        .cfg-section-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .cfg-box {
+            padding: 18px;
+            border-radius: 16px;
+            background: rgba(148, 163, 184, 0.06);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .cfg-box h3 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+        .cfg-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+        .cfg-field label { font-size: 12.5px; opacity: 0.82; }
+        .cfg-field input, .cfg-field select, .cfg-field textarea {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: rgba(15, 23, 42, 0.06);
+            color: inherit;
+            font-size: 13.5px;
+        }
+        [data-theme="dark"] .cfg-field input,
+        [data-theme="dark"] .cfg-field select,
+        [data-theme="dark"] .cfg-field textarea {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .cfg-toggle-list { display: flex; flex-direction: column; gap: 10px; }
+        .cfg-toggle-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(148, 163, 184, 0.06);
+            cursor: pointer;
+        }
+        .cfg-toggle-item input { margin-top: 3px; width: auto; }
+        .cfg-toggle-item small { display: block; opacity: 0.72; font-size: 12px; margin-top: 2px; }
+        .shop-card-item {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px;
+            border-radius: 16px;
+            background: rgba(148, 163, 184, 0.06);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        .shop-card-top { display: flex; align-items: center; gap: 12px; }
+        .shop-card-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            object-fit: contain;
+            background: rgba(148, 163, 184, 0.12);
+            padding: 5px;
+        }
+        .shop-card-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+        }
+        .gbc-empty-state { text-align: center; padding: 36px 16px; opacity: 0.72; }
+        .code-chip {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: rgba(56, 189, 248, 0.14);
+        }
+    </style>
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span id="admin-title">GBC 管理员控制台</span>
-      <span class="badge">轻量便携版</span>
+
+<body class="loading system-page admin-page">
+    <div id="page-splash">
+        <div aria-label="系统启动中" class="ba-loader" role="status">
+            <span class="ba-loader-ring"></span>
+            <span class="ba-loader-orbit"></span>
+            <span class="ba-loader-core"></span>
+            <span class="ba-loader-label">SYSTEM START</span>
+        </div>
     </div>
-    <div class="row">
-      <span class="muted" id="admin-name"></span>
-      <button class="btn secondary sm hidden" id="admin-logout" onclick="adminLogout()">退出</button>
-      <a class="muted" id="portal-link" href="./">返回玩家门户</a>
-      <button class="btn secondary sm" type="button" data-language-toggle>EN</button>
+
+    <div id="app">
+        <div class="notification" id="notification"></div>
+        <div class="loading-overlay" id="loading-overlay">
+            <div aria-label="正在同步数据" class="ba-loader" role="status">
+                <span class="ba-loader-ring"></span>
+                <span class="ba-loader-orbit"></span>
+                <span class="ba-loader-core"></span>
+                <span class="ba-loader-label">DATA SYNC</span>
+            </div>
+        </div>
+
+        <!-- 管理员登录 / 初始化界面 -->
+        <section class="login-container" id="login-page" aria-labelledby="login-title">
+            <div class="login-decoration" aria-hidden="true">
+                <span class="scene-block scene-block-one"></span>
+                <span class="scene-block scene-block-two"></span>
+                <span class="scene-block scene-block-three"></span>
+                <span class="scene-block scene-block-four"></span>
+            </div>
+            <header class="login-toolbar">
+                <a class="back-home" href="/">
+                    <i aria-hidden="true" class="fas fa-arrow-left"></i>
+                    <span>返回玩家门户</span>
+                </a>
+                <div class="login-toolbar-actions">
+                    <button aria-label="切换深浅主题" class="login-theme-button" data-theme-toggle="" title="切换深浅主题" type="button">
+                        <i aria-hidden="true" class="fas fa-circle-half-stroke"></i>
+                    </button>
+                    <button class="language-toggle" data-language-toggle type="button" aria-label="Switch language" title="Switch language">EN</button>
+                </div>
+            </header>
+
+            <!-- 管理员登录卡片 -->
+            <div class="login-card" id="admin-login-card" style="display: none;">
+                <div class="login-logo">
+                    <img alt="" class="login-logo-image" src="images/logo.png">
+                    <span class="login-logo-kicker">GBC ADMIN CONSOLE</span>
+                    <h1 id="login-title">管理员控制台</h1>
+                    <p id="login-subtitle">安全管理入口</p>
+                </div>
+                <div class="login-form">
+                    <div class="group has-icon">
+                        <span aria-hidden="true" class="field-icon"><i class="fas fa-user-shield"></i></span>
+                        <input autocomplete="username" class="input" id="adm-login-user" placeholder=" " title="请输入管理员用户名" type="text">
+                        <span class="highlight"></span><span class="bar"></span>
+                        <label for="adm-login-user">管理员用户名</label>
+                    </div>
+                    <div class="group has-icon has-toggle">
+                        <span aria-hidden="true" class="field-icon"><i class="fas fa-lock"></i></span>
+                        <input autocomplete="current-password" class="input" id="adm-login-pass" placeholder=" " title="请输入管理员密码" type="password">
+                        <button aria-label="显示密码" class="password-toggle" onclick="togglePasswordVisibility(this)" title="显示 / 隐藏密码" type="button"><i aria-hidden="true" class="fas fa-eye"></i></button>
+                        <span class="highlight"></span><span class="bar"></span>
+                        <label for="adm-login-pass">管理员密码</label>
+                    </div>
+                    <button class="login-button" id="admin-login-button" onclick="doAdminLogin()" type="button">管理员登录</button>
+                </div>
+            </div>
+
+            <!-- 首次初始化管理员卡片 -->
+            <section id="admin-setup-panel" class="login-card admin-setup-card" style="display: none;">
+                <div class="login-logo">
+                    <img alt="" class="login-logo-image" src="images/logo.png">
+                    <span class="login-logo-kicker">FIRST RUN</span>
+                    <h2>初始化管理员</h2>
+                    <p>仅允许本机连接初始化；远程部署请在控制台执行 <code>/gbc admin webpass &lt;用户名&gt; &lt;密码&gt;</code></p>
+                </div>
+                <div class="login-form">
+                    <div class="group">
+                        <input class="input" id="setup-username" type="text" autocomplete="username" placeholder=" ">
+                        <span class="highlight"></span><span class="bar"></span>
+                        <label for="setup-username">管理员账户 (3-32位)</label>
+                    </div>
+                    <div class="group">
+                        <input class="input" id="setup-password" type="password" autocomplete="new-password" placeholder=" ">
+                        <span class="highlight"></span><span class="bar"></span>
+                        <label for="setup-password">管理员密码 (至少 8 位)</label>
+                    </div>
+                    <button class="login-button" onclick="doAdminSetup()" type="button">完成初始化</button>
+                </div>
+            </section>
+
+            <p class="login-footer" id="admin-login-footer">© GBC Minecraft Server</p>
+        </section>
+
+        <!-- 主控制台界面 -->
+        <div class="main-system" id="main-system">
+            <nav aria-label="管理员导航" class="sidebar">
+                <div class="sidebar-header">
+                    <div class="sidebar-brand">
+                        <img alt="" class="sidebar-logo" height="44" src="images/logo.png" width="44">
+                        <div class="sidebar-brand-copy">
+                            <h2 id="sidebar-brand-title">GBC Minecraft Server</h2>
+                            <p>管理员控制台</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="nav-item active" data-page="user-center" onclick="switchPage('user-center')">
+                    <i aria-hidden="true" class="fas fa-users nav-icon"></i>
+                    <span class="nav-text">用户管理</span>
+                </div>
+                <div class="nav-item" data-page="shop" onclick="switchPage('shop')">
+                    <i aria-hidden="true" class="fas fa-store nav-icon"></i>
+                    <span class="nav-text">积分商城</span>
+                </div>
+                <div class="nav-item" data-page="coupons" onclick="switchPage('coupons')">
+                    <i aria-hidden="true" class="fas fa-ticket-alt nav-icon"></i>
+                    <span class="nav-text">兑换码管理</span>
+                </div>
+                <div class="nav-item" data-page="admin-config" onclick="switchPage('admin-config')">
+                    <i aria-hidden="true" class="fas fa-sliders nav-icon"></i>
+                    <span class="nav-text">运行配置</span>
+                </div>
+                <div class="nav-divider"></div>
+                <a class="nav-item" href="/" style="text-decoration:none;color:inherit;">
+                    <i aria-hidden="true" class="fas fa-globe nav-icon"></i>
+                    <span class="nav-text">玩家门户</span>
+                </a>
+                <div aria-label="切换深浅主题" class="nav-item theme-item" data-theme-toggle="" id="theme-toggle-item" role="button" tabindex="0">
+                    <i aria-hidden="true" class="fas fa-circle-half-stroke nav-icon"></i>
+                    <span class="nav-text">深色模式</span>
+                </div>
+                <div class="nav-item" onclick="doAdminLogout()" role="button" tabindex="0">
+                    <i aria-hidden="true" class="fas fa-arrow-right-from-bracket nav-icon"></i>
+                    <span class="nav-text">退出登录</span>
+                </div>
+            </nav>
+
+            <main class="main-content">
+                <header class="header">
+                    <h1 class="page-title" id="page-title">用户管理</h1>
+                    <div class="header-actions">
+                        <button class="language-toggle" data-language-toggle type="button" aria-label="Switch language" title="Switch language">EN</button>
+                        <div class="user-info">
+                            <div class="user-avatar">
+                                <img alt="管理员头像" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='40' r='20' fill='%230ea5e9'/%3E%3Ccircle cx='50' cy='100' r='40' fill='%230ea5e9'/%3E%3C/svg%3E">
+                            </div>
+                            <div class="user-details">
+                                <div class="user-name" id="admin-name-display">管理员</div>
+                                <div class="user-status" id="storage-badge">JSON 存储</div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- 用户管理 -->
+                <div class="page-content" id="user-center">
+                    <div class="content-card user-center-card">
+                        <div class="card-header user-center-header">
+                            <div>
+                                <span class="section-kicker">PLAYER MANAGEMENT</span>
+                                <h2>玩家与白名单</h2>
+                                <p class="section-description">管理玩家白名单状态、积分余额与登录密码</p>
+                            </div>
+                            <div class="user-center-actions">
+                                <button type="button" class="action-button primary" onclick="openCreateUserModal()">
+                                    <i aria-hidden="true" class="fas fa-plus"></i> 添加玩家
+                                </button>
+                                <button type="button" class="action-button" onclick="refreshUsersAndOverview()">
+                                    <i aria-hidden="true" class="fas fa-sync-alt"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="admin-summary-strip">
+                            <div><span>用户总数</span><strong id="ov-total-users">0</strong></div>
+                            <div><span>正常激活</span><strong id="ov-active-users">0</strong></div>
+                            <div><span>已封禁</span><strong id="ov-banned-users">0</strong></div>
+                            <div><span>当前在线</span><strong id="ov-online-players">0 / 0</strong></div>
+                        </div>
+
+                        <div class="admin-filter-bar">
+                            <label class="shop-filter">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input id="user-search-input" type="search" placeholder="搜索玩家名或 UUID" oninput="onUserFilterChange()">
+                            </label>
+                            <label class="shop-filter" style="flex: 0 1 180px;">
+                                <i class="fas fa-filter" aria-hidden="true"></i>
+                                <select id="user-status-filter" onchange="onUserFilterChange()">
+                                    <option value="all">全部状态</option>
+                                    <option value="active">正常激活</option>
+                                    <option value="inactive">待激活</option>
+                                    <option value="banned">已封禁</option>
+                                </select>
+                            </label>
+                        </div>
+
+                        <div class="user-management">
+                            <table class="user-table">
+                                <thead>
+                                    <tr>
+                                        <th>玩家</th>
+                                        <th>状态</th>
+                                        <th>积分</th>
+                                        <th>签到天数</th>
+                                        <th>在线时长</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table-body"></tbody>
+                            </table>
+                        </div>
+                        <div class="admin-pager">
+                            <span id="users-page-info">第 1 / 1 页（共 0 条）</span>
+                            <div class="admin-pager-actions">
+                                <button type="button" class="mini-btn" id="users-prev-btn" onclick="changeUsersPage(-1)" disabled>上一页</button>
+                                <button type="button" class="mini-btn" id="users-next-btn" onclick="changeUsersPage(1)" disabled>下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 积分商城管理 -->
+                <div class="page-content" id="shop" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header shop-page-header">
+                            <div class="shop-page-heading">
+                                <span class="section-kicker">POINTS SHOP</span>
+                                <h2>积分商城管理</h2>
+                                <p class="shop-page-subtitle">支持服务端实时物品 ID 校验、上下架与编辑价格库存</p>
+                            </div>
+                            <div class="actions">
+                                <button type="button" class="action-button primary" onclick="openShopModal(null)">
+                                    <i aria-hidden="true" class="fas fa-plus"></i> 上架商品
+                                </button>
+                                <button type="button" class="action-button" onclick="loadShop()">
+                                    <i aria-hidden="true" class="fas fa-sync-alt"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="shop-admin-disabled-banner" id="shop-disabled-banner" hidden>
+                            <i class="fas fa-circle-info" aria-hidden="true"></i>
+                            <span>当前积分商城模块处于关闭状态，玩家无法访问；可前往“运行配置”一键开启。</span>
+                            <button type="button" class="mini-btn" style="margin-left:auto;" onclick="switchPage('admin-config')">前往开启</button>
+                        </div>
+
+                        <div class="admin-filter-bar">
+                            <label class="shop-filter">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input id="admin-shop-search" type="search" placeholder="搜索商品名称或物品 ID" oninput="renderShopGrid()">
+                            </label>
+                            <span id="admin-shop-count" style="opacity:0.78;font-size:13px;">0 件商品</span>
+                        </div>
+
+                        <div class="shop-grid" id="admin-shop-grid"></div>
+                    </div>
+                </div>
+
+                <!-- 兑换码管理 -->
+                <div class="page-content" id="coupons" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <span class="section-kicker">COUPON MANAGEMENT</span>
+                                <h2>兑换码管理</h2>
+                                <p class="section-description">生成单品或礼包兑换码，支持指定玩家与一次性核销</p>
+                            </div>
+                            <div class="actions">
+                                <button type="button" class="action-button primary" onclick="openCouponModal()">
+                                    <i aria-hidden="true" class="fas fa-plus"></i> 生成兑换码
+                                </button>
+                                <button type="button" class="action-button" onclick="loadCoupons()">
+                                    <i aria-hidden="true" class="fas fa-sync-alt"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="shop-admin-disabled-banner" id="coupon-disabled-banner" hidden>
+                            <i class="fas fa-circle-info" aria-hidden="true"></i>
+                            <span>当前兑换码模块处于关闭状态，可前往“运行配置”一键开启。</span>
+                            <button type="button" class="mini-btn" style="margin-left:auto;" onclick="switchPage('admin-config')">前往开启</button>
+                        </div>
+
+                        <div class="coupon-table-wrap">
+                            <table class="user-table">
+                                <thead>
+                                    <tr>
+                                        <th>兑换码</th>
+                                        <th>奖励物品</th>
+                                        <th>指定玩家</th>
+                                        <th>状态</th>
+                                        <th>过期时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="coupons-table-body"></tbody>
+                            </table>
+                        </div>
+                        <div class="admin-pager">
+                            <span id="coupons-page-info">第 1 / 1 页（共 0 条）</span>
+                            <div class="admin-pager-actions">
+                                <button type="button" class="mini-btn" id="coupons-prev-btn" onclick="changeCouponsPage(-1)" disabled>上一页</button>
+                                <button type="button" class="mini-btn" id="coupons-next-btn" onclick="changeCouponsPage(1)" disabled>下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 运行配置 -->
+                <div class="page-content" id="admin-config" style="display:none">
+                    <div class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <span class="section-kicker">RUNTIME CONFIGURATION</span>
+                                <h2>运行配置</h2>
+                                <p class="section-description">保存后立即写回 config.yml 并热生效，无需重启服务器</p>
+                            </div>
+                            <button type="button" class="action-button primary" onclick="saveAdminConfig()">
+                                <i aria-hidden="true" class="fas fa-floppy-disk"></i> 保存配置并生效
+                            </button>
+                        </div>
+
+                        <div class="cfg-section-grid">
+                            <div class="cfg-box">
+                                <h3><i aria-hidden="true" class="fas fa-shield-alt"></i> 基础与白名单</h3>
+                                <div class="cfg-field">
+                                    <label for="cfg-wl-mode">白名单准入模式</label>
+                                    <select id="cfg-wl-mode">
+                                        <option value="web_auth">web_auth（网页登录授权，默认）</option>
+                                        <option value="static">static（静态白名单）</option>
+                                        <option value="off">off（关闭白名单）</option>
+                                    </select>
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-auth-mins">网页授权有效期（分钟）</label>
+                                    <input id="cfg-auth-mins" type="number" min="1" max="1440">
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-floodgate-prefix">基岩版前缀（Floodgate，留空关闭）</label>
+                                    <input id="cfg-floodgate-prefix" maxlength="8" placeholder="如 . 或 *">
+                                </div>
+                                <div class="cfg-toggle-list">
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-allow-reg">
+                                        <div><strong>允许网页自助注册</strong><small>关闭后仅管理员可添加白名单账号</small></div>
+                                    </label>
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-require-activation">
+                                        <div><strong>注册需管理员激活</strong><small>开启后，玩家自助注册的账号默认待激活，需管理员激活后才能登录</small></div>
+                                    </label>
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-auto-create">
+                                        <div><strong>进服自动建档</strong><small>白名单关闭时自动为新玩家创建记录</small></div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="cfg-box">
+                                <h3><i aria-hidden="true" class="fas fa-cubes"></i> 扩展模块开关</h3>
+                                <div class="cfg-toggle-list">
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-signin">
+                                        <div><strong>启用每日签到与积分</strong><small>开放 /gbc sign 与网页每日签到</small></div>
+                                    </label>
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-shop">
+                                        <div><strong>启用积分商城</strong><small>开放游戏内 /gbc shop 与网页商城</small></div>
+                                    </label>
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-coupon">
+                                        <div><strong>启用兑换码</strong><small>开放 /coupon 与网页兑换码核销</small></div>
+                                    </label>
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-leaderboard">
+                                        <div><strong>启用排行榜</strong><small>开放 /gbc top 与网页积分/时长排行</small></div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="cfg-box">
+                                <h3><i aria-hidden="true" class="fas fa-sliders"></i> 签到与发货参数</h3>
+                                <div class="cfg-field">
+                                    <label for="cfg-base-pts">每日基础签到积分</label>
+                                    <input id="cfg-base-pts" type="number" min="0">
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-streak-pts">连签每日递增奖励</label>
+                                    <input id="cfg-streak-pts" type="number" min="0">
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-max-streak">连签奖励上限</label>
+                                    <input id="cfg-max-streak" type="number" min="0">
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-tz">签到时区偏移（小时）</label>
+                                    <input id="cfg-tz" type="number" min="-12" max="14">
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-max-amt">单次最大发货物品数</label>
+                                    <input id="cfg-max-amt" type="number" min="1">
+                                </div>
+                            </div>
+
+                            <div class="cfg-box">
+                                <h3><i aria-hidden="true" class="fas fa-bullhorn"></i> 系统公告</h3>
+                                <div class="cfg-toggle-list" style="margin-bottom: 12px;">
+                                    <label class="cfg-toggle-item">
+                                        <input type="checkbox" id="cfg-ann-enabled">
+                                        <div><strong>开启玩家端系统公告</strong><small>开启且填写正文后，玩家端右上角将显示公告铃铛与弹窗</small></div>
+                                    </label>
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-ann-level">公告级别</label>
+                                    <select id="cfg-ann-level">
+                                        <option value="info">普通通知 (info)</option>
+                                        <option value="warning">维护提醒 (warning)</option>
+                                        <option value="important">重要公告 (important)</option>
+                                    </select>
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-ann-title">公告标题</label>
+                                    <input id="cfg-ann-title" type="text" maxlength="80" placeholder="系统公告">
+                                </div>
+                                <div class="cfg-field">
+                                    <label for="cfg-ann-content">公告正文</label>
+                                    <textarea id="cfg-ann-content" rows="4" maxlength="2000" placeholder="输入面向玩家展示的公告内容..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="cfg-box" style="max-width: 560px;">
+                            <h3><i aria-hidden="true" class="fas fa-key"></i> 修改管理员密码</h3>
+                            <p style="font-size:12.5px;opacity:0.75;margin-bottom:12px;">密码长度需在 8–72 字节之间，修改成功后将自动吊销其他管理端会话。</p>
+                            <div class="cfg-field">
+                                <label for="adm-old-pass">原密码</label>
+                                <input id="adm-old-pass" type="password" autocomplete="current-password">
+                            </div>
+                            <div class="cfg-field">
+                                <label for="adm-new-pass">新密码 (至少 8 位)</label>
+                                <input id="adm-new-pass" type="password" autocomplete="new-password">
+                            </div>
+                            <button type="button" class="action-button" onclick="changeAdminPassword()">更新管理员密码</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- 添加玩家弹窗 -->
+        <div aria-hidden="true" class="modal" id="create-user-modal" onclick="if (event.target === this) closeModalById('create-user-modal')" style="display:none;">
+            <div class="modal-content" role="dialog" aria-modal="true">
+                <button aria-label="关闭" class="close-button" onclick="closeModalById('create-user-modal')" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header">
+                    <span class="modal-heading-icon" aria-hidden="true"><i class="fas fa-user-plus"></i></span>
+                    <h2>添加玩家至白名单</h2>
+                </div>
+                <div class="modal-body">
+                    <div class="cfg-field">
+                        <label for="modal-new-user">游戏用户名</label>
+                        <input id="modal-new-user" type="text" placeholder="3-16位字母数字下划线">
+                    </div>
+                    <div class="cfg-field">
+                        <label for="modal-new-pass">初始密码（可选，留空则玩家可游戏内 /gbc passwd 设置）</label>
+                        <input id="modal-new-pass" type="password" placeholder="可选 6-72 位">
+                    </div>
+                    <div class="dialog-actions">
+                        <button class="server-button" onclick="closeModalById('create-user-modal')" type="button">取消</button>
+                        <button class="login-button" onclick="submitCreateUser()" type="button">确认添加</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 玩家操作弹窗（调积分 / 改密码） -->
+        <div aria-hidden="true" class="modal" id="user-action-modal" onclick="if (event.target === this) closeModalById('user-action-modal')" style="display:none;">
+            <div class="modal-content" role="dialog" aria-modal="true">
+                <button aria-label="关闭" class="close-button" onclick="closeModalById('user-action-modal')" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header">
+                    <span class="modal-heading-icon" aria-hidden="true"><i class="fas fa-sliders"></i></span>
+                    <h2 id="user-action-title">玩家操作</h2>
+                </div>
+                <div class="modal-body">
+                    <p id="user-action-sub" style="margin-bottom:12px;opacity:0.8;"></p>
+                    <div class="cfg-field" id="ua-points-wrap" style="display:none;">
+                        <label for="ua-points-val">积分数值（正数增加，负数扣除）</label>
+                        <input id="ua-points-val" type="number" value="10">
+                        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
+                            <input id="ua-points-abs" type="checkbox" style="width:auto;"> 直接设为该绝对值
+                        </label>
+                    </div>
+                    <div class="cfg-field" id="ua-pass-wrap" style="display:none;">
+                        <label for="ua-pass-val">新密码 (6-72位)</label>
+                        <input id="ua-pass-val" type="password">
+                    </div>
+                    <div class="dialog-actions">
+                        <button class="server-button" onclick="closeModalById('user-action-modal')" type="button">取消</button>
+                        <button class="login-button" onclick="submitUserActionModal()" type="button">确认执行</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 商品上架 / 编辑弹窗 -->
+        <div aria-hidden="true" class="modal" id="shop-item-modal" onclick="if (event.target === this) closeModalById('shop-item-modal')" style="display:none;">
+            <div class="modal-content" role="dialog" aria-modal="true">
+                <button aria-label="关闭" class="close-button" onclick="closeModalById('shop-item-modal')" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header">
+                    <span class="modal-heading-icon" aria-hidden="true"><i class="fas fa-store"></i></span>
+                    <h2 id="shop-modal-title">上架新商品</h2>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="sm-id">
+                    <div class="cfg-field">
+                        <label for="sm-name">商品名称</label>
+                        <input id="sm-name" type="text" placeholder="如：钻石礼包">
+                    </div>
+                    <div class="cfg-field">
+                        <label for="sm-item-id">物品 ID（服务端实时校验）</label>
+                        <input id="sm-item-id" list="mc-materials" type="text" placeholder="minecraft:diamond">
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                        <div class="cfg-field">
+                            <label for="sm-amount">数量</label>
+                            <input id="sm-amount" type="number" value="1" min="1">
+                        </div>
+                        <div class="cfg-field">
+                            <label for="sm-points">积分价格</label>
+                            <input id="sm-points" type="number" value="10" min="0">
+                        </div>
+                        <div class="cfg-field">
+                            <label for="sm-stock">库存（留空无限）</label>
+                            <input id="sm-stock" type="number" min="0" placeholder="无限">
+                        </div>
+                    </div>
+                    <div class="cfg-field">
+                        <label for="sm-desc">商品说明（可选）</label>
+                        <input id="sm-desc" type="text" placeholder="简要描述商品内容">
+                    </div>
+                    <div class="dialog-actions">
+                        <button class="server-button" onclick="closeModalById('shop-item-modal')" type="button">取消</button>
+                        <button class="login-button" onclick="submitShopModal()" type="button">保存商品</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 生成兑换码弹窗 -->
+        <div aria-hidden="true" class="modal" id="coupon-modal" onclick="if (event.target === this) closeModalById('coupon-modal')" style="display:none;">
+            <div class="modal-content" role="dialog" aria-modal="true">
+                <button aria-label="关闭" class="close-button" onclick="closeModalById('coupon-modal')" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header">
+                    <span class="modal-heading-icon" aria-hidden="true"><i class="fas fa-ticket-alt"></i></span>
+                    <h2>生成兑换码</h2>
+                </div>
+                <div class="modal-body">
+                    <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;">
+                        <div class="cfg-field">
+                            <label for="cm-item-id">主物品 ID</label>
+                            <input id="cm-item-id" list="mc-materials" type="text" placeholder="minecraft:golden_apple">
+                        </div>
+                        <div class="cfg-field">
+                            <label for="cm-amount">数量</label>
+                            <input id="cm-amount" type="number" value="1" min="1">
+                        </div>
+                    </div>
+                    <div class="cfg-field">
+                        <label for="cm-bundle">额外礼包物品（可选，格式：id*数量，逗号分隔）</label>
+                        <input id="cm-bundle" type="text" placeholder="minecraft:diamond*5, minecraft:emerald*10">
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div class="cfg-field">
+                            <label for="cm-days">有效天数</label>
+                            <input id="cm-days" type="number" value="30" min="1">
+                        </div>
+                        <div class="cfg-field">
+                            <label for="cm-player">指定玩家（留空不限）</label>
+                            <input id="cm-player" type="text">
+                        </div>
+                    </div>
+                    <div class="cfg-field">
+                        <label for="cm-code">自定义兑换码（留空自动随机）</label>
+                        <input id="cm-code" type="text">
+                    </div>
+                    <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer;">
+                        <input id="cm-onetime" type="checkbox" checked style="width:auto;">
+                        <span>一次性使用（取消勾选则每人限领一次）</span>
+                    </label>
+                    <div class="dialog-actions">
+                        <button class="server-button" onclick="closeModalById('coupon-modal')" type="button">取消</button>
+                        <button class="login-button" onclick="submitCreateCoupon()" type="button">生成兑换码</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 通用二次确认弹窗 -->
+        <div aria-hidden="true" class="modal" id="confirm-modal" onclick="if (event.target === this) closeModalById('confirm-modal')" style="display:none;">
+            <div class="modal-content" role="dialog" aria-modal="true">
+                <button aria-label="关闭" class="close-button" onclick="closeModalById('confirm-modal')" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button>
+                <div class="modal-header">
+                    <span class="modal-heading-icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></span>
+                    <h2 id="confirm-modal-title">确认操作</h2>
+                </div>
+                <div class="modal-body">
+                    <p id="confirm-modal-msg"></p>
+                    <div class="dialog-actions" style="margin-top:18px;">
+                        <button class="server-button" onclick="closeModalById('confirm-modal')" type="button">取消</button>
+                        <button class="login-button" id="confirm-modal-ok" type="button">确认</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <datalist id="mc-materials"></datalist>
     </div>
-  </header>
 
-  <main class="container">
-    <section class="card hidden" id="setup-card">
-      <h2>首次初始化管理员</h2>
-      <p class="muted">仅允许本机连接初始化；远程部署请在 MC 控制台执行 <code>/gbc admin webpass &lt;用户名&gt; &lt;密码&gt;</code>。</p>
-      <div class="row">
-        <div class="field"><label>管理员用户名 (3-32位)</label><input id="setup-user"></div>
-        <div class="field"><label>密码 (至少8位)</label><input id="setup-pass" type="password"></div>
-      </div>
-      <button class="btn" onclick="doSetup()">完成初始化</button>
-    </section>
-
-    <section class="card hidden" id="login-card">
-      <h2>管理员登录</h2>
-      <div class="row">
-        <div class="field"><label>用户名</label><input id="adm-user"></div>
-        <div class="field"><label>密码</label><input id="adm-pass" type="password"></div>
-      </div>
-      <button class="btn" onclick="doAdminLogin()">登录</button>
-    </section>
-
-    <section id="console-section" class="hidden">
-      <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('users', this)">玩家与白名单</button>
-        <button class="tab-btn" onclick="switchTab('config', this)">功能与配置</button>
-        <button class="tab-btn" onclick="switchTab('shop', this)">积分商城管理</button>
-        <button class="tab-btn" onclick="switchTab('coupons', this)">兑换码管理</button>
-      </div>
-
-      <div class="card" id="tab-users">
-        <h3>添加玩家 / 管理白名单与积分</h3>
-        <div class="row" style="margin-bottom:14px;">
-          <div class="field"><input id="new-user-name" placeholder="玩家游戏名"></div>
-          <div class="field"><input id="new-user-pass" type="password" placeholder="可选初始密码"></div>
-          <button class="btn" onclick="createUser()">添加至白名单</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>玩家</th><th>状态</th><th>积分</th><th>签到</th><th>在线时长</th><th>操作</th></tr></thead>
-            <tbody id="users-body"></tbody>
-          </table>
-        </div>
-        <div class="pager" id="users-pager">
-          <span class="muted" id="users-page-info">第 1 / 1 页（共 0 条）</span>
-          <div class="row">
-            <button class="btn secondary sm" id="users-prev-btn" onclick="changeUsersPage(-1)" disabled>上一页</button>
-            <button class="btn secondary sm" id="users-next-btn" onclick="changeUsersPage(1)" disabled>下一页</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card hidden" id="tab-config">
-        <h3>功能模块开关与运行配置（保存后立即写回 config.yml 并生效）</h3>
-        <p class="muted" style="margin-top:-6px;margin-bottom:14px;">轻量便携版默认仅启用白名单；可在此按需开启签到、商城、兑换码与排行榜。</p>
-
-        <div class="row">
-          <div class="field"><label>服务器展示名称</label><input id="cfg-server-name"></div>
-          <div class="field">
-            <label>白名单准入模式</label>
-            <select id="cfg-wl-mode">
-              <option value="web_auth">web_auth（网页登录授权，默认）</option>
-              <option value="static">static（静态白名单）</option>
-              <option value="off">off（关闭白名单）</option>
-            </select>
-          </div>
-          <div class="field"><label>网页授权有效期（分钟）</label><input id="cfg-auth-mins" type="number" min="1" max="1440"></div>
-          <div class="field"><label>基岩版前缀（Floodgate，留空关闭）</label><input id="cfg-floodgate-prefix" maxlength="8" placeholder="如 . 或 *"></div>
-        </div>
-
-        <div class="grid" style="margin: 12px 0;">
-          <label class="card" style="margin:0;cursor:pointer;">
-            <input type="checkbox" id="cfg-signin" style="width:auto;margin-right:8px;"><strong>启用每日签到与积分</strong>
-            <div class="muted">玩家可通过 /gbc sign 或网页签到获取积分</div>
-          </label>
-          <label class="card" style="margin:0;cursor:pointer;">
-            <input type="checkbox" id="cfg-shop" style="width:auto;margin-right:8px;"><strong>启用积分商城</strong>
-            <div class="muted">开放游戏内 /gbc shop 箱子 GUI 与网页商城</div>
-          </label>
-          <label class="card" style="margin:0;cursor:pointer;">
-            <input type="checkbox" id="cfg-coupon" style="width:auto;margin-right:8px;"><strong>启用兑换码</strong>
-            <div class="muted">开放 /coupon 与网页兑换码核销</div>
-          </label>
-          <label class="card" style="margin:0;cursor:pointer;">
-            <input type="checkbox" id="cfg-leaderboard" style="width:auto;margin-right:8px;"><strong>启用排行榜</strong>
-            <div class="muted">开放 /gbc top 与网页积分/在线时长排行</div>
-          </label>
-          <label class="card" style="margin:0;cursor:pointer;">
-            <input type="checkbox" id="cfg-allow-reg" style="width:auto;margin-right:8px;"><strong>允许网页自助注册</strong>
-            <div class="muted">关闭后仅管理员可添加白名单账号</div>
-          </label>
-          <label class="card" style="margin:0;cursor:pointer;">
-            <input type="checkbox" id="cfg-auto-create" style="width:auto;margin-right:8px;"><strong>进服自动建档</strong>
-            <div class="muted">白名单关闭时自动为新玩家创建记录</div>
-          </label>
-        </div>
-
-        <div class="row">
-          <div class="field"><label>每日基础签到积分</label><input id="cfg-base-pts" type="number" min="0"></div>
-          <div class="field"><label>连签每日递增奖励</label><input id="cfg-streak-pts" type="number" min="0"></div>
-          <div class="field"><label>连签奖励上限</label><input id="cfg-max-streak" type="number" min="0"></div>
-          <div class="field"><label>签到时区偏移（小时）</label><input id="cfg-tz" type="number" min="-12" max="14"></div>
-          <div class="field"><label>单次最大发货数</label><input id="cfg-max-amt" type="number" min="1"></div>
-        </div>
-        <button class="btn" onclick="saveConfig()">保存配置并立即生效</button>
-
-        <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--border);">
-          <h3>修改管理员登录密码</h3>
-          <p class="muted" style="margin-top:-6px;margin-bottom:12px;">密码长度需在 8–72 字节（UTF-8）之间，修改成功后将自动吊销其他管理端会话。</p>
-          <div class="row">
-            <div class="field"><label>原密码</label><input id="adm-old-pass" type="password" autocomplete="current-password"></div>
-            <div class="field"><label>新密码 (8-72字节)</label><input id="adm-new-pass" type="password" autocomplete="new-password"></div>
-          </div>
-          <button class="btn secondary" onclick="changeAdminPassword()">更新管理员密码</button>
-        </div>
-      </div>
-
-      <div class="card hidden" id="tab-shop">
-        <h3>上架新商品 <span class="badge warn" id="shop-state-badge">检查中</span></h3>
-        <div class="row">
-          <div class="field"><label>商品名称</label><input id="shop-name" placeholder="如：钻石礼包"></div>
-          <div class="field"><label>物品 ID（服务端实时校验）</label><input id="shop-item-id" list="mc-materials" placeholder="minecraft:diamond"></div>
-          <div class="field"><label>数量</label><input id="shop-amount" type="number" value="1" min="1"></div>
-          <div class="field"><label>积分价格</label><input id="shop-points" type="number" value="10" min="0"></div>
-          <div class="field"><label>库存（留空无限）</label><input id="shop-stock" type="number" min="0"></div>
-        </div>
-        <div class="row" style="margin-bottom:16px;">
-          <div class="field"><input id="shop-desc" placeholder="商品说明（可选）"></div>
-          <button class="btn" onclick="addShopItem()">上架商品</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>名称</th><th>物品 ID</th><th>数量</th><th>价格</th><th>库存</th><th>操作</th></tr></thead>
-            <tbody id="shop-body"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card hidden" id="tab-coupons">
-        <h3>生成兑换码 <span class="badge warn" id="coupon-state-badge">检查中</span></h3>
-        <div class="row" style="margin-bottom:16px;">
-          <div class="field"><label>物品 ID</label><input id="cp-item-id" list="mc-materials" placeholder="minecraft:golden_apple"></div>
-          <div class="field"><label>数量</label><input id="cp-amount" type="number" value="1" min="1"></div>
-          <div class="field"><label>额外礼包物品（可选，id*数量 逗号分隔）</label><input id="cp-bundle" placeholder="minecraft:diamond*5, minecraft:emerald*10"></div>
-          <div class="field"><label>有效天数</label><input id="cp-days" type="number" value="30" min="1"></div>
-          <div class="field"><label>指定玩家（留空不限）</label><input id="cp-player"></div>
-          <div class="field"><label>自定义码（留空随机）</label><input id="cp-code"></div>
-          <label class="switch-row" style="align-self:flex-end;margin-bottom:6px;"><input id="cp-onetime" type="checkbox" checked> 一次性（取消则每人限领一次）</label>
-          <button class="btn" onclick="createCoupon()">生成兑换码</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>兑换码</th><th>奖励</th><th>指定玩家</th><th>状态</th><th>过期时间</th><th>操作</th></tr></thead>
-            <tbody id="coupons-body"></tbody>
-          </table>
-        </div>
-        <div class="pager" id="coupons-pager">
-          <span class="muted" id="coupons-page-info">第 1 / 1 页（共 0 条）</span>
-          <div class="row">
-            <button class="btn secondary sm" id="coupons-prev-btn" onclick="changeCouponsPage(-1)" disabled>上一页</button>
-            <button class="btn secondary sm" id="coupons-next-btn" onclick="changeCouponsPage(1)" disabled>下一页</button>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <datalist id="mc-materials"></datalist>
-  <div class="toast" id="toast"></div>
-
-  <script src="i18n-player.js"></script>
-  <script src="i18n-admin.js"></script>
-  <script src="i18n.js"></script>
-  <script>
-    const BASE = location.pathname.endsWith('/') ? '../' : './';
-    document.getElementById('portal-link').setAttribute('href', BASE);
-    const ADMIN_PAGE_SIZE = 50;
-    let usersOffset = 0;
-    let couponsOffset = 0;
-
-    function renderPager(kind, offset, total) {
-      const totalPages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
-      const page = Math.min(totalPages, Math.floor(offset / ADMIN_PAGE_SIZE) + 1);
-      const infoEl = document.getElementById(kind + '-page-info');
-      const prevBtn = document.getElementById(kind + '-prev-btn');
-      const nextBtn = document.getElementById(kind + '-next-btn');
-      if (infoEl) infoEl.textContent = '第 ' + page + ' / ' + totalPages + ' 页（共 ' + total + ' 条）';
-      if (prevBtn) prevBtn.disabled = offset <= 0;
-      if (nextBtn) nextBtn.disabled = offset + ADMIN_PAGE_SIZE >= total;
-    }
-    function changeUsersPage(delta) {
-      usersOffset = Math.max(0, usersOffset + delta * ADMIN_PAGE_SIZE);
-      loadUsers();
-    }
-    function changeCouponsPage(delta) {
-      couponsOffset = Math.max(0, couponsOffset + delta * ADMIN_PAGE_SIZE);
-      loadCoupons();
-    }
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(window.__t);
-      window.__t = setTimeout(() => el.style.display = 'none', 3200);
-    }
-    function esc(s) {
-      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-    function fmtTime(ms) {
-      const s = Math.floor((ms || 0) / 1000);
-      return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
-    }
-    function parseIntOr(val, fallback) {
-      const n = parseInt(val, 10);
-      return Number.isNaN(n) ? fallback : n;
-    }
-    async function api(url, opts) {
-      try {
-        const res = await fetch(url, Object.assign({ headers: {'Content-Type':'application/json'} }, opts));
-        const text = await res.text();
-        try {
-          return text ? JSON.parse(text) : { success: res.ok };
-        } catch (e) {
-          return { success: false, message: '服务端返回了非 JSON 响应 (HTTP ' + res.status + ')' };
-        }
-      } catch (e) {
-        return { success: false, message: '网络请求失败，请检查服务端连接' };
-      }
-    }
-    function switchTab(name, btn) {
-      ['users','config','shop','coupons'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
-      document.querySelectorAll('#console-section .tab-btn').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      if (name === 'users') loadUsers();
-      if (name === 'config') loadConfig();
-      if (name === 'shop') { loadConfig(); loadShop(); }
-      if (name === 'coupons') { loadConfig(); loadCoupons(); }
-    }
-    async function checkStatus() {
-      const data = await api(BASE + 'api/admin/status');
-      const adminTitle = (data.serverName || 'GBC') + ' - 管理端';
-      document.getElementById('admin-title').textContent = adminTitle;
-      if (window.GBCI18N) window.GBCI18N.setTitle(adminTitle);
-      else document.title = adminTitle;
-      document.getElementById('setup-card').classList.toggle('hidden', data.configured);
-      document.getElementById('login-card').classList.toggle('hidden', !data.configured || data.authenticated);
-      document.getElementById('console-section').classList.toggle('hidden', !data.authenticated);
-      document.getElementById('admin-logout').classList.toggle('hidden', !data.authenticated);
-      document.getElementById('admin-name').textContent = data.authenticated ? ('管理员: ' + data.username) : '';
-      if (data.authenticated) {
-        loadMaterials();
-        loadConfig();
-        loadUsers();
-      }
-    }
-    async function doSetup() {
-      const username = document.getElementById('setup-user').value.trim();
-      const password = document.getElementById('setup-pass').value;
-      const data = await api(BASE + 'api/admin/setup', { method:'POST', body: JSON.stringify({username, password}) });
-      toast(data.message || '操作完成');
-      if (data.success) checkStatus();
-    }
-    async function doAdminLogin() {
-      const username = document.getElementById('adm-user').value.trim();
-      const password = document.getElementById('adm-pass').value;
-      const data = await api(BASE + 'api/admin/login', { method:'POST', body: JSON.stringify({username, password}) });
-      toast(data.message || (data.success ? '登录成功' : '登录失败'));
-      if (data.success) checkStatus();
-    }
-    async function adminLogout() {
-      await api(BASE + 'api/admin/logout', { method:'POST' });
-      checkStatus();
-    }
-    async function loadConfig() {
-      const data = await api(BASE + 'api/admin/config');
-      if (!data.success || !data.config) return;
-      const c = data.config;
-      document.getElementById('cfg-server-name').value = c.serverName || '';
-      document.getElementById('cfg-wl-mode').value = c.whitelistMode || 'web_auth';
-      document.getElementById('cfg-auth-mins').value = c.webAuthWindowMinutes || 30;
-      document.getElementById('cfg-floodgate-prefix').value = c.floodgatePrefix || '';
-      document.getElementById('cfg-signin').checked = !!c.signInEnabled;
-      document.getElementById('cfg-shop').checked = !!c.shopEnabled;
-      document.getElementById('cfg-coupon').checked = !!c.couponEnabled;
-      document.getElementById('cfg-leaderboard').checked = !!c.leaderboardEnabled;
-      document.getElementById('cfg-allow-reg').checked = !!c.allowRegistration;
-      document.getElementById('cfg-auto-create').checked = !!c.autoCreateUserOnJoin;
-      document.getElementById('cfg-base-pts').value = c.signBasePoints != null ? c.signBasePoints : 10;
-      document.getElementById('cfg-streak-pts').value = c.signStreakBonusPerDay != null ? c.signStreakBonusPerDay : 2;
-      document.getElementById('cfg-max-streak').value = c.signMaxStreakBonus != null ? c.signMaxStreakBonus : 20;
-      document.getElementById('cfg-tz').value = c.signTimezoneOffsetHours != null ? c.signTimezoneOffsetHours : 8;
-      document.getElementById('cfg-max-amt').value = c.maxItemAmount != null ? c.maxItemAmount : 2304;
-
-      const sb = document.getElementById('shop-state-badge');
-      sb.textContent = c.shopEnabled ? '已启用' : '未启用（可在「功能与配置」开启）';
-      sb.className = 'badge ' + (c.shopEnabled ? 'ok' : 'warn');
-      const cb = document.getElementById('coupon-state-badge');
-      cb.textContent = c.couponEnabled ? '已启用' : '未启用（可在「功能与配置」开启）';
-      cb.className = 'badge ' + (c.couponEnabled ? 'ok' : 'warn');
-    }
-    async function saveConfig() {
-      const payload = {
-        serverName: document.getElementById('cfg-server-name').value.trim(),
-        whitelistMode: document.getElementById('cfg-wl-mode').value,
-        webAuthWindowMinutes: parseIntOr(document.getElementById('cfg-auth-mins').value, 30),
-        floodgatePrefix: document.getElementById('cfg-floodgate-prefix').value.trim(),
-        signInEnabled: document.getElementById('cfg-signin').checked,
-        shopEnabled: document.getElementById('cfg-shop').checked,
-        couponEnabled: document.getElementById('cfg-coupon').checked,
-        leaderboardEnabled: document.getElementById('cfg-leaderboard').checked,
-        allowRegistration: document.getElementById('cfg-allow-reg').checked,
-        autoCreateUserOnJoin: document.getElementById('cfg-auto-create').checked,
-        signBasePoints: parseIntOr(document.getElementById('cfg-base-pts').value, 0),
-        signStreakBonusPerDay: parseIntOr(document.getElementById('cfg-streak-pts').value, 0),
-        signMaxStreakBonus: parseIntOr(document.getElementById('cfg-max-streak').value, 0),
-        signTimezoneOffsetHours: parseIntOr(document.getElementById('cfg-tz').value, 8),
-        maxItemAmount: parseIntOr(document.getElementById('cfg-max-amt').value, 2304)
-      };
-      const data = await api(BASE + 'api/admin/config', { method:'POST', body: JSON.stringify(payload) });
-      toast(data.message || (data.success ? '配置已保存' : '保存失败'));
-      if (data.success) loadConfig();
-    }
-    async function changeAdminPassword() {
-      const oldPassword = document.getElementById('adm-old-pass').value;
-      const newPassword = document.getElementById('adm-new-pass').value;
-      if (!oldPassword || !newPassword) {
-        return toast('请输入原密码和新密码');
-      }
-      const data = await api(BASE + 'api/admin/password', { method:'POST', body: JSON.stringify({oldPassword, newPassword}) });
-      toast(data.message || (data.success ? '管理员密码修改成功' : '修改失败'));
-      if (data.success) {
-        document.getElementById('adm-old-pass').value = '';
-        document.getElementById('adm-new-pass').value = '';
-      }
-    }
-    async function loadMaterials() {
-      const data = await api(BASE + 'api/admin/materials');
-      if (data.success && data.items) {
-        document.getElementById('mc-materials').innerHTML = data.items.map(m => `<option value="${esc(m)}"></option>`).join('');
-      }
-    }
-    async function loadUsers() {
-      const data = await api(BASE + 'api/admin/users?limit=' + ADMIN_PAGE_SIZE + '&offset=' + usersOffset);
-      if (!data.success) return;
-      const total = typeof data.total === 'number' ? data.total : (data.users || []).length;
-      if (usersOffset > 0 && usersOffset >= total) {
-        usersOffset = Math.max(0, Math.floor((total - 1) / ADMIN_PAGE_SIZE) * ADMIN_PAGE_SIZE);
-        return loadUsers();
-      }
-      renderPager('users', usersOffset, total);
-      document.getElementById('users-body').innerHTML = (data.users || []).map(u => `
-        <tr>
-          <td data-user-content>${esc(u.name)}</td>
-          <td><span class="badge ${u.status === 'active' ? 'ok' : 'danger'}">${esc(u.status)}</span></td>
-          <td>${u.points}</td>
-          <td>${u.totalDays}天</td>
-          <td>${fmtTime(u.onlineTimeMs)}</td>
-          <td class="row">
-            <button class="btn secondary sm" data-user-action="points" data-user="${esc(u.name)}">改积分</button>
-            <button class="btn secondary sm" data-user-action="password" data-user="${esc(u.name)}">重置密码</button>
-            <button class="btn secondary sm" data-user-action="${u.status==='banned'?'unban':'ban'}" data-user="${esc(u.name)}">${u.status==='banned'?'解封':'封禁'}</button>
-            <button class="btn danger sm" data-user-action="delete" data-user="${esc(u.name)}">删除</button>
-          </td>
-        </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无玩家</td></tr>';
-    }
-    async function createUser() {
-      const username = document.getElementById('new-user-name').value.trim();
-      const password = document.getElementById('new-user-pass').value;
-      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action:'create', username, password}) });
-      toast(data.message || '操作完成');
-      if (data.success) { document.getElementById('new-user-name').value = ''; document.getElementById('new-user-pass').value = ''; loadUsers(); }
-    }
-    async function userAction(username, action) {
-      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action, username}) });
-      toast(data.message || '操作完成');
-      if (data.success) loadUsers();
-    }
-    async function givePoints(username) {
-      const raw = prompt('输入要增加或减少的积分（如 50 或 -20）：');
-      if (raw == null || raw.trim() === '') return;
-      const amount = parseInt(raw, 10);
-      if (isNaN(amount)) return toast('请输入整数');
-      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action:'points', username, amount, absolute:false}) });
-      toast(data.message || '操作完成');
-      if (data.success) loadUsers();
-    }
-    async function resetUserPassword(username) {
-      const password = prompt('为玩家「' + username + '」设置新密码（6-72字节）：');
-      if (password == null || password === '') return;
-      const data = await api(BASE + 'api/admin/users/action', { method:'POST', body: JSON.stringify({action:'password', username, password}) });
-      toast(data.message || '操作完成');
-      if (data.success) loadUsers();
-    }
-    async function loadShop() {
-      const data = await api(BASE + 'api/admin/shop');
-      document.getElementById('shop-body').innerHTML = (data.items || []).map(it => `
-        <tr>
-          <td data-user-content>${esc(it.name)}</td>
-          <td data-user-content>${esc(it.itemId)}</td>
-          <td>${it.amount}</td>
-          <td>${it.points}</td>
-          <td>${it.stock == null ? '无限' : it.stock}</td>
-          <td><button class="btn danger sm" data-shop-delete="${esc(it.id)}">下架</button></td>
-        </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无商品</td></tr>';
-    }
-    async function addShopItem() {
-      const payload = {
-        name: document.getElementById('shop-name').value.trim(),
-        itemId: document.getElementById('shop-item-id').value.trim(),
-        amount: parseInt(document.getElementById('shop-amount').value, 10) || 1,
-        points: parseInt(document.getElementById('shop-points').value, 10) || 0,
-        stock: document.getElementById('shop-stock').value.trim(),
-        description: document.getElementById('shop-desc').value.trim()
-      };
-      const data = await api(BASE + 'api/admin/shop', { method:'POST', body: JSON.stringify(payload) });
-      toast(data.message || (data.success ? '上架成功' : '上架失败'));
-      if (data.success) loadShop();
-    }
-    async function deleteShop(id) {
-      const data = await api(BASE + 'api/admin/shop/delete', { method:'POST', body: JSON.stringify({id}) });
-      toast(data.message || '操作完成');
-      if (data.success) loadShop();
-    }
-    async function loadCoupons() {
-      const data = await api(BASE + 'api/admin/coupons?limit=' + ADMIN_PAGE_SIZE + '&offset=' + couponsOffset);
-      if (!data.success) return;
-      const total = typeof data.total === 'number' ? data.total : (data.coupons || []).length;
-      if (couponsOffset > 0 && couponsOffset >= total) {
-        couponsOffset = Math.max(0, Math.floor((total - 1) / ADMIN_PAGE_SIZE) * ADMIN_PAGE_SIZE);
-        return loadCoupons();
-      }
-      renderPager('coupons', couponsOffset, total);
-      document.getElementById('coupons-body').innerHTML = (data.coupons || []).map(c => `
-        <tr>
-          <td><code>${esc(c.code)}</code></td>
-          <td>${(c.items || []).map(i => esc(i.itemId) + ' x' + i.amount).join(', ')}</td>
-          <td>${esc(c.designatedPlayer || '不限')}</td>
-          <td><span class="badge ${c.used ? 'warn' : 'ok'}">${c.used ? '已使用' : '可用'}</span></td>
-          <td>${esc((c.expiresAt || '').slice(0, 10))}</td>
-          <td><button class="btn danger sm" data-coupon-delete="${esc(c.code)}">删除</button></td>
-        </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无兑换码</td></tr>';
-    }
-    async function createCoupon() {
-      const items = [];
-      const firstId = document.getElementById('cp-item-id').value.trim();
-      const firstAmt = parseInt(document.getElementById('cp-amount').value, 10) || 1;
-      if (firstId) items.push({ itemId: firstId, amount: firstAmt });
-      const bundleRaw = document.getElementById('cp-bundle').value.trim();
-      if (bundleRaw) {
-        for (const part of bundleRaw.split(/[,，\n]/)) {
-          const seg = part.trim();
-          if (!seg) continue;
-          const idx = seg.lastIndexOf('*');
-          const iid = idx > 0 ? seg.slice(0, idx).trim() : seg;
-          const amt = idx > 0 ? (parseInt(seg.slice(idx + 1).trim(), 10) || 1) : 1;
-          if (iid) items.push({ itemId: iid, amount: amt });
-        }
-      }
-      const payload = {
-        items,
-        validDays: parseInt(document.getElementById('cp-days').value, 10) || 30,
-        designatedPlayer: document.getElementById('cp-player').value.trim(),
-        code: document.getElementById('cp-code').value.trim(),
-        oneTimeUse: document.getElementById('cp-onetime').checked
-      };
-      const data = await api(BASE + 'api/admin/coupons', { method:'POST', body: JSON.stringify(payload) });
-      toast(data.success ? ('已生成兑换码: ' + data.coupon.code) : (data.message || '生成失败'));
-      if (data.success) loadCoupons();
-    }
-    async function deleteCoupon(code) {
-      if (!confirm('确认删除兑换码「' + code + '」吗？此操作不可撤销。')) return;
-      const data = await api(BASE + 'api/admin/coupons/delete', { method:'POST', body: JSON.stringify({code}) });
-      toast(data.message || '操作完成');
-      if (data.success) loadCoupons();
-    }
-    document.getElementById('users-body').addEventListener('click', (ev) => {
-      const btn = ev.target.closest('button[data-user-action]');
-      if (!btn) return;
-      const action = btn.dataset.userAction;
-      const username = btn.dataset.user;
-      if (action === 'points') {
-        givePoints(username);
-      } else if (action === 'password') {
-        resetUserPassword(username);
-      } else if (action === 'delete') {
-        if (confirm('确认删除玩家「' + username + '」及其签到/积分记录吗？此操作不可撤销。')) {
-          userAction(username, 'delete');
-        }
-      } else {
-        userAction(username, action);
-      }
-    });
-    document.getElementById('shop-body').addEventListener('click', (ev) => {
-      const btn = ev.target.closest('button[data-shop-delete]');
-      if (!btn) return;
-      if (confirm('确认下架该商品吗？')) {
-        deleteShop(btn.dataset.shopDelete);
-      }
-    });
-    document.getElementById('coupons-body').addEventListener('click', (ev) => {
-      const btn = ev.target.closest('button[data-coupon-delete]');
-      if (btn) deleteCoupon(btn.dataset.couponDelete);
-    });
-    checkStatus();
-  </script>
+    <script defer src="admin.js"></script>
 </body>
 </html>

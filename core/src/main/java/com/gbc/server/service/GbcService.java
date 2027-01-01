@@ -125,6 +125,27 @@ public final class GbcService {
         repo.clearPlayerWebAuth(nameKey, System.currentTimeMillis());
     }
 
+    public Models.UserProfile refreshPlayerWebAuth(final String username) throws SQLException {
+        final String nameKey = PasswordUtil.normalizeNameKey(username);
+        if (nameKey.isEmpty()) {
+            return null;
+        }
+        final Models.UserProfile existing = repo.getUserByNameKey(nameKey);
+        if (existing == null) {
+            return null;
+        }
+        if ("banned".equals(existing.status)) {
+            throw new IllegalStateException("该账号已被封禁");
+        }
+        if (!"active".equals(existing.status)) {
+            throw new IllegalStateException("该账号尚未激活，请联系管理员");
+        }
+        final long now = System.currentTimeMillis();
+        final long authUntil = now + getSettings().webAuthWindowMs;
+        final String nowIso = ISO_INSTANT.format(Instant.ofEpochMilli(now));
+        return repo.commitWebLogin(existing.id, authUntil, now, nowIso);
+    }
+
     public boolean changePlayerPassword(final String username, final String oldPassword, final String newPassword) throws SQLException {
         PasswordUtil.validatePasswordLength(newPassword, 6, "新密码");
         final String nameKey = PasswordUtil.normalizeNameKey(username);
@@ -178,6 +199,21 @@ public final class GbcService {
         final int safeLimit = Math.max(1, Math.min(500, limit));
         final int safeOffset = Math.max(0, offset);
         return repo.listUsersPage(safeLimit, safeOffset);
+    }
+
+    public int countUsersFiltered(final String query, final String status) throws SQLException {
+        return repo.countUsersFiltered(query, status);
+    }
+
+    public List<Models.UserProfile> listUsersFiltered(final String query, final String status,
+                                                      final int limit, final int offset) throws SQLException {
+        final int safeLimit = Math.max(1, Math.min(500, limit));
+        final int safeOffset = Math.max(0, offset);
+        return repo.listUsersFiltered(query, status, safeLimit, safeOffset);
+    }
+
+    public Models.OverviewStats getOverviewStats() throws SQLException {
+        return repo.getOverviewStats();
     }
 
     public boolean updateUserStatus(final String username, final String status) throws SQLException {
@@ -254,6 +290,33 @@ public final class GbcService {
         final String cleanItemId = itemId.trim().toLowerCase(Locale.ROOT);
         final String cleanDesc = description == null ? "" : description.trim();
         return repo.addShopItem(id, cleanName, cleanItemId, amount, points, stock, cleanDesc, nowIso);
+    }
+
+    public Models.ShopItem updateShopItem(final String id, final String name, final String itemId, final int amount,
+                                          final int points, final Integer stock, final String description) throws SQLException {
+        if (id == null || id.trim().isEmpty()) {
+            throw new IllegalArgumentException("商品 ID 不能为空");
+        }
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("商品名称不能为空");
+        }
+        if (itemId == null || itemId.trim().isEmpty()) {
+            throw new IllegalArgumentException("物品 ID 不能为空");
+        }
+        if (amount < 1 || amount > getSettings().maxItemAmount) {
+            throw new IllegalArgumentException("物品数量超出允许范围 (1-" + getSettings().maxItemAmount + ")");
+        }
+        if (points < 0) {
+            throw new IllegalArgumentException("积分价格不能为负");
+        }
+        if (stock != null && stock < 0) {
+            throw new IllegalArgumentException("库存不能为负");
+        }
+        final String nowIso = ISO_INSTANT.format(Instant.now());
+        final String cleanName = name.trim();
+        final String cleanItemId = itemId.trim().toLowerCase(Locale.ROOT);
+        final String cleanDesc = description == null ? "" : description.trim();
+        return repo.updateShopItem(id.trim(), cleanName, cleanItemId, amount, points, stock, cleanDesc, nowIso);
     }
 
     public boolean deleteShopItem(final String itemIdKey) throws SQLException {
