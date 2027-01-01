@@ -1355,7 +1355,8 @@ html[data-theme="dark"] .login-footer {
 
 .server-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    align-items: start;
     gap: 16px;
 }
 
@@ -1947,14 +1948,24 @@ tbody tr:hover {
 
 .points-table {
     display: grid;
-    gap: 20px;
+    gap: 16px;
+    margin-top: 14px;
 }
 
 .points-table caption {
-    padding: 12px 0 8px;
+    padding: 14px 16px 10px;
     color: var(--ink-strong);
     font-weight: 700;
     text-align: left;
+}
+
+.points-table table + table caption {
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.points-table table:last-child tfoot tr:last-child td {
+    border-bottom: 0;
 }
 
 .highlight-row {
