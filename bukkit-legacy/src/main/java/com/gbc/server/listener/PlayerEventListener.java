@@ -136,7 +136,7 @@ public final class PlayerEventListener implements Listener {
     }
 
     /**
-     * 定时异步将所有在线玩家的累计在线时长刷盘。
+     * 定时异步将所有在线玩家的累计在线时长及脏存储数据刷盘。
      */
     public void flushAllOnlineAsync() {
         final long now = System.currentTimeMillis();
@@ -149,9 +149,6 @@ public final class PlayerEventListener implements Listener {
                 batch.add(new PendingFlush(entry.playerName, delta));
             }
         }
-        if (batch.isEmpty()) {
-            return;
-        }
         scheduler.runAsync(new Runnable() {
             @Override
             public void run() {
@@ -161,6 +158,11 @@ public final class PlayerEventListener implements Listener {
                     } catch (SQLException ex) {
                         logger.log(Level.WARNING, "定时刷盘在线时长失败: " + item.playerName, ex);
                     }
+                }
+                try {
+                    service.flushStorage();
+                } catch (SQLException ex) {
+                    logger.log(Level.WARNING, "定时刷盘存储失败", ex);
                 }
             }
         });
@@ -182,6 +184,11 @@ public final class PlayerEventListener implements Listener {
             }
         }
         activeSessions.clear();
+        try {
+            service.flushStorage();
+        } catch (SQLException ex) {
+            logger.log(Level.WARNING, "停服刷盘存储失败", ex);
+        }
     }
 
     private static final class PendingFlush {

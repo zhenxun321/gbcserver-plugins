@@ -4,11 +4,11 @@ import com.gbc.server.config.ConfigStore;
 import com.gbc.server.config.PluginSettings;
 import com.gbc.server.model.Models;
 import com.gbc.server.service.GbcService;
-import com.gbc.server.storage.DatabaseManager;
+import com.gbc.server.storage.GbcRepository;
+import com.gbc.server.storage.StorageFactory;
 import com.gbc.server.web.EmbeddedWebServer;
 import org.json.JSONObject;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -23,7 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /**
- * GBCServerPlugin 跨平台运行时引擎（供 SpongeAPI 7 / 8 / 14 共享，复用 core 的 SQLite 与内嵌 Web 服务）。
+ * GBCServerPlugin 跨平台运行时引擎（供 SpongeAPI 7 / 8 / 14 与 Fabric / Forge / NeoForge 共享，
+ * 复用 core 的默认 JSON / 可选外置 SQLite 存储与内嵌 Web 服务）。
  */
 public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
     private static final class SessionEntry {
@@ -45,7 +46,7 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
 
     private Path configFile;
     private ConfigStore.YamlFileConfigStore configStore;
-    private DatabaseManager databaseManager;
+    private GbcRepository repository;
     private GbcService gbcService;
     private EmbeddedWebServer webServer;
 
@@ -65,9 +66,8 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
             this.configStore = ConfigStore.YamlFileConfigStore.loadOrCreate(configFile, "/default-config.yml");
             PluginSettings settings = PluginSettings.fromConfig(configStore);
 
-            File dbFile = dataDir.resolve(settings.databaseFilename).toFile();
-            this.databaseManager = new DatabaseManager(dbFile);
-            this.gbcService = new GbcService(databaseManager, settings);
+            this.repository = StorageFactory.open(dataDir.toFile(), settings, julLogger);
+            this.gbcService = new GbcService(repository, settings);
 
             try {
                 this.webServer = new EmbeddedWebServer(gbcService, this, julLogger);
@@ -88,7 +88,8 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
             startOrRestartWeb();
 
             platform.logInfo("GBCServerPlugin v" + platform.getPluginVersion() + "（便携版）已启用"
-                    + " [whitelist=" + settings.whitelistMode
+                    + " [storage=" + repository.getBackendName()
+                    + ", whitelist=" + settings.whitelistMode
                     + ", signin=" + settings.signInEnabled
                     + ", shop=" + settings.shopEnabled
                     + ", coupon=" + settings.couponEnabled
@@ -108,8 +109,13 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
             webServer.stop();
         }
         flushAllOnDisable();
-        if (databaseManager != null) {
-            databaseManager.close();
+        if (repository != null) {
+            try {
+                repository.flush();
+            } catch (SQLException ex) {
+                platform.logWarning("停服刷盘存储失败", ex);
+            }
+            repository.close();
         }
         platform.logInfo("GBCServerPlugin 已停用。");
     }
@@ -592,7 +598,7 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
                     public void run() {
                         try {
                             reloadPluginConfig();
-                            replySync(actor, "[GBC] 配置已热重载（database.filename 与 playtime.flush-interval-seconds 需重启服务器生效）。");
+                            replySync(actor, "[GBC] 配置已热重载（database.* 与 playtime.flush-interval-seconds 需重启服务器生效）。");
                         } catch (Throwable ex) {
                             platform.logWarning("重载配置失败", ex);
                             replySync(actor, "[GBC] 重载配置失败，请检查服务端日志。");
@@ -634,9 +640,75 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
             case "coupon":
                 handleAdminCoupon(actor, args);
                 return;
+            case "db":
+                handleAdminDb(actor, args);
+                return;
             default:
                 sendAdminHelp(actor);
         }
+    }
+
+    private void handleAdminDb(final PortablePlatform.CommandActor actor, final String[] args) {
+        if (args.length < 3) {
+            actor.sendMessage("用法: /gbc admin db <status|migrate> [json|sqlite]");
+            return;
+        }
+        String op = args[2].toLowerCase(Locale.ROOT);
+        if ("status".equals(op)) {
+            if (repository == null) {
+                actor.sendMessage("[GBC] 存储后端未初始化。");
+                return;
+            }
+            PluginSettings s = gbcService.getSettings();
+            actor.sendMessage("===== GBC 存储状态 =====");
+            actor.sendMessage("当前运行后端: " + repository.getBackendName());
+            actor.sendMessage("存储位置: " + repository.getStorageLocation());
+            actor.sendMessage("配置项 database.type: " + s.databaseType.configValue()
+                    + (s.databaseTypeExplicit ? "" : " (未显式配置)"));
+            return;
+        }
+        if ("migrate".equals(op)) {
+            if (args.length != 4) {
+                actor.sendMessage("用法: /gbc admin db migrate <json|sqlite>");
+                return;
+            }
+            String rawTarget = args[3].trim().toLowerCase(Locale.ROOT);
+            final PluginSettings.DatabaseType targetType;
+            if ("json".equals(rawTarget)) {
+                targetType = PluginSettings.DatabaseType.JSON;
+            } else if ("sqlite".equals(rawTarget)) {
+                targetType = PluginSettings.DatabaseType.SQLITE;
+            } else {
+                actor.sendMessage("[GBC] 不支持的目标后端: " + args[3] + "（仅支持 json 或 sqlite）。");
+                return;
+            }
+            actor.sendMessage("[GBC] 正在向 " + targetType.configValue() + " 存储迁移数据，请稍候...");
+            platform.runAsync(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        StorageFactory.MigrationResult result = StorageFactory.migrate(
+                                repository, targetType, platform.getDataDirectory().toFile(),
+                                gbcService.getSettings(), julLogger);
+                        replySync(actor, "[GBC] 数据迁移完成 (" + result.sourceBackend + " -> " + result.targetBackend + ")："
+                                + "玩家 " + result.userCount
+                                + "，商品 " + result.shopItemCount
+                                + "，兑换码 " + result.couponCount
+                                + "，待发货 " + result.pendingDeliveryCount
+                                + "，管理员 " + result.adminCount + "。");
+                        replySync(actor, "[GBC] 目标路径: " + result.targetLocation);
+                        replySync(actor, "[GBC] 请在 config.yml 中设置 database.type: \"" + result.targetBackend + "\" 并重启服务端以生效。");
+                    } catch (IllegalArgumentException ex) {
+                        replySync(actor, "[GBC] " + ex.getMessage());
+                    } catch (SQLException ex) {
+                        platform.logWarning("数据迁移失败", ex);
+                        replySync(actor, "[GBC] 迁移失败: " + ex.getMessage());
+                    }
+                }
+            });
+            return;
+        }
+        actor.sendMessage("用法: /gbc admin db <status|migrate> [json|sqlite]");
     }
 
     private void handleAdminWhitelist(final PortablePlatform.CommandActor actor, final String[] args) {
@@ -844,9 +916,6 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
                 deltas.add(delta);
             }
         }
-        if (batch.isEmpty()) {
-            return;
-        }
         platform.runAsync(new Runnable() {
             @Override
             public void run() {
@@ -856,6 +925,11 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
                     } catch (SQLException ex) {
                         platform.logWarning("定时刷盘在线时长失败: " + batch.get(i).playerName, ex);
                     }
+                }
+                try {
+                    gbcService.flushStorage();
+                } catch (SQLException ex) {
+                    platform.logWarning("定时刷盘存储失败", ex);
                 }
             }
         });
@@ -877,6 +951,11 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
             }
         }
         activeSessions.clear();
+        try {
+            gbcService.flushStorage();
+        } catch (SQLException ex) {
+            platform.logWarning("停服刷盘存储失败", ex);
+        }
     }
 
     private void replySync(final PortablePlatform.CommandActor actor, final String message) {
@@ -911,6 +990,8 @@ public final class PortableRuntime implements EmbeddedWebServer.ServerBridge {
         actor.sendMessage("/gbc admin points <give|set> <玩家> <数量> - 发放或设置积分");
         actor.sendMessage("/gbc admin shop add <物品ID> <数量> <积分> <名称> - 上架商城物品");
         actor.sendMessage("/gbc admin coupon create <物品ID> <数量> [天数] [指定玩家] - 生成兑换码");
+        actor.sendMessage("/gbc admin db status - 查看当前存储后端与路径");
+        actor.sendMessage("/gbc admin db migrate <json|sqlite> - 无损迁移数据到目标后端");
     }
 
     public static String formatDuration(long ms) {

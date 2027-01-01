@@ -29,8 +29,34 @@ public final class PluginSettings {
         }
     }
 
+    public enum DatabaseType {
+        JSON,
+        SQLITE;
+
+        public static DatabaseType parse(String raw) {
+            if (raw == null) {
+                return JSON;
+            }
+            String v = raw.trim().toLowerCase(Locale.ROOT);
+            if ("sqlite".equals(v) || "sqlite3".equals(v)) {
+                return SQLITE;
+            }
+            return JSON;
+        }
+
+        public String configValue() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
     public final String serverName;
+    public final DatabaseType databaseType;
+    public final boolean databaseTypeExplicit;
+    public final String databaseJsonDir;
     public final String databaseFilename;
+    public final String sqliteDriverDir;
+    public final boolean sqliteAutoDownload;
+    public final String sqliteDriverUrl;
 
     public final WhitelistMode whitelistMode;
     public final long webAuthWindowMs;
@@ -63,7 +89,13 @@ public final class PluginSettings {
 
     private PluginSettings(
             String serverName,
+            DatabaseType databaseType,
+            boolean databaseTypeExplicit,
+            String databaseJsonDir,
             String databaseFilename,
+            String sqliteDriverDir,
+            boolean sqliteAutoDownload,
+            String sqliteDriverUrl,
             WhitelistMode whitelistMode,
             long webAuthWindowMs,
             boolean autoCreateUserOnJoin,
@@ -90,7 +122,13 @@ public final class PluginSettings {
             long webLockoutMs
     ) {
         this.serverName = serverName;
+        this.databaseType = databaseType;
+        this.databaseTypeExplicit = databaseTypeExplicit;
+        this.databaseJsonDir = databaseJsonDir;
         this.databaseFilename = databaseFilename;
+        this.sqliteDriverDir = sqliteDriverDir;
+        this.sqliteAutoDownload = sqliteAutoDownload;
+        this.sqliteDriverUrl = sqliteDriverUrl;
         this.whitelistMode = whitelistMode;
         this.webAuthWindowMs = webAuthWindowMs;
         this.autoCreateUserOnJoin = autoCreateUserOnJoin;
@@ -119,7 +157,14 @@ public final class PluginSettings {
 
     public static PluginSettings fromConfig(ConfigStore config) {
         String serverName = safeString(config.getString("server-name"), "GBC Minecraft Server");
-        String dbFile = safeString(config.getString("database.filename"), "gbcserver.db");
+        boolean dbTypeExplicit = config.isSet("database.type");
+        DatabaseType dbType = DatabaseType.parse(config.getString("database.type", "json"));
+        String jsonDir = sanitizeRelativePath(config.getString("database.json-dir"), "data");
+        String dbFile = sanitizeRelativePath(config.getString("database.filename"), "gbcserver.db");
+        String sqliteDriverDir = sanitizeRelativePath(config.getString("database.sqlite.driver-dir"), "libs");
+        boolean sqliteAutoDownload = config.getBoolean("database.sqlite.auto-download", false);
+        String sqliteDriverUrl = config.getString("database.sqlite.driver-url", "");
+        sqliteDriverUrl = sqliteDriverUrl == null ? "" : sqliteDriverUrl.trim();
 
         WhitelistMode whitelistMode = WhitelistMode.parse(config.getString("whitelist.mode", "web_auth"));
         long authMinutes = clampLong(config.getLong("whitelist.web-auth-window-minutes", 30L), 1L, 1440L);
@@ -152,7 +197,13 @@ public final class PluginSettings {
 
         return new PluginSettings(
                 serverName,
+                dbType,
+                dbTypeExplicit,
+                jsonDir,
                 dbFile,
+                sqliteDriverDir,
+                sqliteAutoDownload,
+                sqliteDriverUrl,
                 whitelistMode,
                 authMinutes * 60_000L,
                 autoCreate,
@@ -183,7 +234,13 @@ public final class PluginSettings {
     public static PluginSettings defaultsForTest() {
         return new PluginSettings(
                 "Test Server",
+                DatabaseType.JSON,
+                true,
+                "data",
                 "test.db",
+                "libs",
+                false,
+                "",
                 WhitelistMode.OFF,
                 30L * 60_000L,
                 true,
@@ -307,6 +364,14 @@ public final class PluginSettings {
             return fallback;
         }
         return value.trim();
+    }
+
+    private static String sanitizeRelativePath(String value, String fallback) {
+        String s = safeString(value, fallback);
+        if (s.contains("..") || s.startsWith("/") || s.startsWith("\\") || s.contains(":")) {
+            return fallback;
+        }
+        return s;
     }
 
     private static String normalizeAdminPath(String raw) {

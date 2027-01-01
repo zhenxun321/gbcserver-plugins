@@ -12,31 +12,31 @@ GBCServerPlugin bundles whitelist authorization, a player Web portal, an adminis
 - **Whitelist & Web Authorization (enabled by default)**: Supports `web_auth` (web login authorization window), `static` (traditional allowlist), and `off` modes to protect small servers from impersonation and alt accounts
 - **Embedded Lightweight Web Portal (enabled by default)**: Powered by the JDK built-in `HttpServer`, providing a player portal (`/`) and admin console (default `/admin`) for live server status, whitelist/points/shop/coupon management, and runtime feature toggles
 - **Opt-in Modules with Live Toggles (disabled by default)**: Daily check-ins with streak bonuses, points shop (Web + Bukkit chest GUI / Sponge, Fabric, Forge & NeoForge chat purchase command), item/bundle coupons (with optional player binding and one-time redemption), and points/playtime leaderboards—toggleable live from `/admin` and persisted to `config.yml` without restarting
-- **Offline Delivery & Full-Inventory Safety**: Web shop purchases and coupon redemptions are recorded in a SQLite pending-delivery ledger, delivered immediately when online or automatically upon next join, and safely retained if the player's inventory is full
+- **Offline Delivery & Full-Inventory Safety**: Web shop purchases and coupon redemptions are recorded in a persistent pending-delivery ledger, delivered immediately when online or automatically upon next join, and safely retained if the player's inventory is full
 - **Hardened Security & Concurrency**: bcrypt password hashing, isolated HttpOnly/SameSite Cookie sessions, same-origin CSRF and CSP headers, per-IP brute-force lockout, reverse-proxy anti-hijack setup guard, thread-safe status snapshots, and re-entrancy-safe delivery locking
 - **Full Platform & MC Version Coverage**: Distributed as **9 dedicated edition JARs** covering Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** (`1.8.8` – `26.4.1`), **Sponge** (API 7 / 8 / 14), and **Fabric / Forge / NeoForge** (`1.20.1` / `1.21.1`), with Geyser/Floodgate Bedrock prefix and subpath reverse-proxy support
 
-## Supported Platforms & Edition Matrix (v0.2.0)
+## Supported Platforms & Edition Matrix (v0.3.0)
 
 | Edition JAR (`target/dist/`) | Target Server / Loader | Minecraft Versions | Java Requirement | Install / Data Path |
 | --- | --- | --- | --- | --- |
-| `GBCServerPlugin-0.2.0-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.2.0-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper (Legacy) | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
-| `GBCServerPlugin-0.2.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla (API 7.4) | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.2.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla (API 8.2) | `1.16.5` | Java 8 – 17 | `mods/` or `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.2.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla (API 14) | `1.21.4` | Java 21+ | `mods/` or `plugins/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.2.0-fabric-1.20.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.2.0-fabric-1.21.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.2.0-forge-1.20.1.jar` | Forge (`47.x`, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
-| `GBCServerPlugin-0.2.0-neoforge-1.21.1.jar` | NeoForge (`21.1.x`, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.0-bukkit-1.13-26.4.1.jar` | Bukkit / Spigot / Paper / Purpur / Leaves / **Folia** | `1.13` – `26.4.1` | Java 8 – 21+ | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.3.0-bukkit-legacy-1.8.8-1.12.2.jar` | Bukkit / Spigot / Paper (Legacy) | `1.8.8` – `1.12.2` | Java 8 – 21 | `plugins/` → `plugins/GBCServerPlugin/` |
+| `GBCServerPlugin-0.3.0-sponge-api7-1.12.2.jar` | SpongeForge / SpongeVanilla (API 7.4) | `1.12.2` | Java 8 | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.0-sponge-api8-1.16.5.jar` | SpongeForge / SpongeVanilla (API 8.2) | `1.16.5` | Java 8 – 17 | `mods/` or `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.0-sponge-api14-1.21.4.jar` | SpongeForge / SpongeNeo / SpongeVanilla (API 14) | `1.21.4` | Java 21+ | `mods/` or `plugins/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.0-fabric-1.20.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.0-fabric-1.21.1.jar` | Fabric (requires Fabric API, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.0-forge-1.20.1.jar` | Forge (`47.x`, server-only mod) | `1.20.1` | Java 17+ | `mods/` → `config/gbcserverplugin/` |
+| `GBCServerPlugin-0.3.0-neoforge-1.21.1.jar` | NeoForge (`21.1.x`, server-only mod) | `1.21.1` | Java 21+ | `mods/` → `config/gbcserverplugin/` |
 
-> **Note**: Bukkit and Legacy editions reuse the server-provided `sqlite-jdbc` driver (~375 KB JAR). Because Sponge, Fabric, Forge, and NeoForge servers do not bundle SQLite, those 7 editions embed `sqlite-jdbc` directly (keeping `org.sqlite` unrelocated for JNI and excluding `slf4j-api`) for zero-setup deployment.
+> **Note**: All 9 editions default to **zero-dependency multi-file atomic JSON storage** (`data/` directory with `tmp -> fsync -> .bak` atomic replace & crash recovery), keeping every edition JAR around **~400 KB** without bundling the 13 MB `sqlite-jdbc` driver. SQLite remains available as an optional backend (`database.type: "sqlite"` — Bukkit editions reuse the server-bundled driver, while Sponge/Mod editions load `libs/sqlite-jdbc-*.jar` or support opt-in `database.sqlite.auto-download: true` with SHA-256 verification), with lossless `/gbc admin db migrate <json|sqlite>` support.
 
 ## Choosing Between GBCServerPlugin and Gbcserver-Go
 
 | Aspect | GBCServerPlugin (this repo, Lightweight Edition) | [Gbcserver-Go](https://github.com/zhenxun321/gbcserver-go) (Full Server Edition) |
 | --- | --- | --- |
-| Deployment | Single Minecraft plugin JAR with embedded SQLite & Web | Standalone Go server + unified `GBCPlugin` |
+| Deployment | Single ~400 KB Minecraft plugin JAR with default JSON storage, optional SQLite & embedded Web | Standalone Go server + unified `GBCPlugin` |
 | Best For | Single small / friends Minecraft servers wanting zero-ops setup | Medium-to-large single servers or **L2 multi-server unified consoles** |
 | Core Features | Whitelist, Web portal/admin, check-in, shop, coupons, leaderboards | Full Web portal, check-in, shop, coupons, per-server item catalog sync |
 | Advanced Ops | Lightweight; no built-in mail, alerts, or multi-server | 7-day status monitoring, SMTP mail & templates, Webhook alerts, Admin TOTP 2FA, online hot backups, public HTTPS plugin gateway |
@@ -115,6 +115,8 @@ Configure `whitelist.mode` in `config.yml` or via `/admin`:
 | `/gbc admin points <give\|set> <player> <amount>` | Add/subtract or set player points |
 | `/gbc admin shop add <itemId> <amount> <points> <name>` | List a new shop item (also available in `/admin`; Legacy supports `MATERIAL:data`) |
 | `/gbc admin coupon create <itemId> <amount> [days] [player]` | Generate a coupon code (also available in `/admin`) |
+| `/gbc admin db status` | Show the active storage backend (`json` / `sqlite`) and data path |
+| `/gbc admin db migrate <json\|sqlite>` | Losslessly migrate data to the target storage backend (update `config.yml` and restart to switch) |
 
 ## Building from Source (6 Maven + 4 Gradle Modules, 9 Editions)
 

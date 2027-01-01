@@ -1,11 +1,14 @@
 package com.gbc.server.command;
 
 import com.gbc.server.GBCServerPlugin;
+import com.gbc.server.config.PluginSettings;
 import com.gbc.server.gui.ShopGuiManager;
 import com.gbc.server.model.Models;
 import com.gbc.server.scheduler.SchedulerCompat;
 import com.gbc.server.service.GbcService;
 import com.gbc.server.service.ItemDeliveryService;
+import com.gbc.server.storage.GbcRepository;
+import com.gbc.server.storage.StorageFactory;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -306,7 +309,7 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
                     public void run() {
                         try {
                             plugin.reloadPluginConfig();
-                            reply(sender, ChatColor.GREEN + "[GBC] 配置已热重载（注：database.filename 与 playtime.flush-interval-seconds 需重启服务器生效）。");
+                            reply(sender, ChatColor.GREEN + "[GBC] 配置已热重载（注：database.* 与 playtime.flush-interval-seconds 需重启服务器生效）。");
                         } catch (Throwable ex) {
                             plugin.getLogger().log(Level.WARNING, "重载配置失败", ex);
                             reply(sender, ChatColor.RED + "[GBC] 重载配置失败，请检查服务端日志。");
@@ -352,9 +355,74 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             case "coupon":
                 handleAdminCoupon(sender, args);
                 return;
+            case "db":
+                handleAdminDb(sender, args);
+                return;
             default:
                 sendAdminHelp(sender);
         }
+    }
+
+    private void handleAdminDb(final CommandSender sender, final String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage(ChatColor.YELLOW + "用法: /gbc admin db <status|migrate> [json|sqlite]");
+            return;
+        }
+        String op = args[2].toLowerCase(Locale.ROOT);
+        if ("status".equals(op)) {
+            GbcRepository repo = plugin.getRepository();
+            PluginSettings s = service.getSettings();
+            if (repo == null) {
+                sender.sendMessage(ChatColor.RED + "[GBC] 存储后端未初始化。");
+                return;
+            }
+            sender.sendMessage(ChatColor.AQUA + "===== GBC 存储状态 =====");
+            sender.sendMessage(ChatColor.GRAY + "当前运行后端: " + ChatColor.GREEN + repo.getBackendName());
+            sender.sendMessage(ChatColor.GRAY + "存储位置: " + ChatColor.WHITE + repo.getStorageLocation());
+            sender.sendMessage(ChatColor.GRAY + "配置项 database.type: " + ChatColor.YELLOW + s.databaseType.configValue()
+                    + (s.databaseTypeExplicit ? "" : ChatColor.GRAY + " (未显式配置)"));
+            return;
+        }
+        if ("migrate".equals(op)) {
+            if (args.length != 4) {
+                sender.sendMessage(ChatColor.YELLOW + "用法: /gbc admin db migrate <json|sqlite>");
+                return;
+            }
+            String rawTarget = args[3].trim().toLowerCase(Locale.ROOT);
+            final PluginSettings.DatabaseType targetType;
+            if ("json".equals(rawTarget)) {
+                targetType = PluginSettings.DatabaseType.JSON;
+            } else if ("sqlite".equals(rawTarget)) {
+                targetType = PluginSettings.DatabaseType.SQLITE;
+            } else {
+                sender.sendMessage(ChatColor.RED + "[GBC] 不支持的目标后端: " + args[3] + "（仅支持 json 或 sqlite）。");
+                return;
+            }
+            sender.sendMessage(ChatColor.AQUA + "[GBC] 正在向 " + targetType.configValue() + " 存储迁移数据，请稍候...");
+            scheduler.runAsync(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        StorageFactory.MigrationResult result = plugin.migrateDatabase(targetType);
+                        reply(sender, ChatColor.GREEN + "[GBC] 数据迁移完成 (" + result.sourceBackend + " -> " + result.targetBackend + ")："
+                                + "玩家 " + result.userCount
+                                + "，商品 " + result.shopItemCount
+                                + "，兑换码 " + result.couponCount
+                                + "，待发货 " + result.pendingDeliveryCount
+                                + "，管理员 " + result.adminCount + "。");
+                        reply(sender, ChatColor.GRAY + "[GBC] 目标路径: " + ChatColor.WHITE + result.targetLocation);
+                        reply(sender, ChatColor.YELLOW + "[GBC] 请在 config.yml 中设置 database.type: \"" + result.targetBackend + "\" 并重启服务端以生效。");
+                    } catch (IllegalArgumentException ex) {
+                        reply(sender, ChatColor.YELLOW + "[GBC] " + ex.getMessage());
+                    } catch (SQLException ex) {
+                        plugin.getLogger().log(Level.WARNING, "数据迁移失败", ex);
+                        reply(sender, ChatColor.RED + "[GBC] 迁移失败: " + ex.getMessage());
+                    }
+                }
+            });
+            return;
+        }
+        sender.sendMessage(ChatColor.YELLOW + "用法: /gbc admin db <status|migrate> [json|sqlite]");
     }
 
     private void handleAdminWhitelist(final CommandSender sender, final String[] args) {
@@ -553,6 +621,8 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.YELLOW + "/gbc admin points <give|set> <玩家> <数量>" + ChatColor.GRAY + " - 发放或设置积分");
         sender.sendMessage(ChatColor.YELLOW + "/gbc admin shop add <物品ID> <数量> <积分> <名称>" + ChatColor.GRAY + " - 上架商城物品");
         sender.sendMessage(ChatColor.YELLOW + "/gbc admin coupon create <物品ID> <数量> [天数] [指定玩家]" + ChatColor.GRAY + " - 生成兑换码");
+        sender.sendMessage(ChatColor.YELLOW + "/gbc admin db status" + ChatColor.GRAY + " - 查看当前存储后端与路径");
+        sender.sendMessage(ChatColor.YELLOW + "/gbc admin db migrate <json|sqlite>" + ChatColor.GRAY + " - 无损迁移数据到目标后端");
     }
 
     public static String formatDuration(long ms) {
@@ -575,7 +645,7 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             return filterPrefix(Arrays.asList("points", "time"), args[1]);
         }
         if (args.length == 2 && "admin".equalsIgnoreCase(args[0]) && sender.hasPermission("gbc.admin")) {
-            return filterPrefix(Arrays.asList("reload", "webpass", "whitelist", "points", "shop", "coupon"), args[1]);
+            return filterPrefix(Arrays.asList("reload", "webpass", "whitelist", "points", "shop", "coupon", "db"), args[1]);
         }
         if (args.length == 3 && "admin".equalsIgnoreCase(args[0]) && sender.hasPermission("gbc.admin")) {
             if ("whitelist".equalsIgnoreCase(args[1])) {
@@ -590,6 +660,15 @@ public final class GbcCommand implements CommandExecutor, TabCompleter {
             if ("coupon".equalsIgnoreCase(args[1])) {
                 return filterPrefix(Collections.singletonList("create"), args[2]);
             }
+            if ("db".equalsIgnoreCase(args[1])) {
+                return filterPrefix(Arrays.asList("status", "migrate"), args[2]);
+            }
+        }
+        if (args.length == 4 && "admin".equalsIgnoreCase(args[0])
+                && "db".equalsIgnoreCase(args[1])
+                && "migrate".equalsIgnoreCase(args[2])
+                && sender.hasPermission("gbc.admin")) {
+            return filterPrefix(Arrays.asList("json", "sqlite"), args[3]);
         }
         return Collections.emptyList();
     }

@@ -2,50 +2,88 @@ package com.gbc.server.storage;
 
 import java.io.File;
 import java.sql.Connection;
+import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Properties;
 
 /**
  * 轻量级 SQLite 存储管理器（WAL 模式 + 单锁串行化保护，适配高并发异步任务与内嵌 Web）。
+ * 支持服务端内置 org.sqlite.JDBC 或由 SqliteDriverLoader 加载的外置 Driver。
  */
 public final class DatabaseManager {
     private final String jdbcUrl;
+    private final String location;
+    private final Driver externalDriver;
     private final Object dbLock = new Object();
     private Connection connection;
     private volatile boolean closed = false;
 
     public DatabaseManager(File dbFile) throws SQLException {
+        this(dbFile, null);
+    }
+
+    public DatabaseManager(File dbFile, Driver externalDriver) throws SQLException {
         File parent = dbFile.getParentFile();
         if (parent != null && !parent.exists()) {
             parent.mkdirs();
         }
-        this.jdbcUrl = "jdbc:sqlite:" + dbFile.getAbsolutePath();
+        this.location = dbFile.getAbsolutePath();
+        this.jdbcUrl = "jdbc:sqlite:" + this.location;
+        this.externalDriver = externalDriver;
         init();
     }
 
     public DatabaseManager(String jdbcUrl) throws SQLException {
+        this(jdbcUrl, null);
+    }
+
+    public DatabaseManager(String jdbcUrl, Driver externalDriver) throws SQLException {
         this.jdbcUrl = jdbcUrl;
+        this.location = jdbcUrl;
+        this.externalDriver = externalDriver;
         init();
     }
 
+    public String getLocation() {
+        return location;
+    }
+
     private void init() throws SQLException {
-        try {
-            Class.forName("org.sqlite.JDBC");
-        } catch (ClassNotFoundException ex) {
-            throw new SQLException("未找到 SQLite JDBC 驱动 (org.sqlite.JDBC)", ex);
+        if (externalDriver == null) {
+            try {
+                Class.forName("org.sqlite.JDBC");
+            } catch (ClassNotFoundException ex) {
+                throw new SQLException("未找到 SQLite JDBC 驱动 (org.sqlite.JDBC)", ex);
+            }
         }
         synchronized (dbLock) {
-            this.connection = DriverManager.getConnection(jdbcUrl);
-            try (Statement st = connection.createStatement()) {
-                st.execute("PRAGMA foreign_keys = ON;");
-                st.execute("PRAGMA busy_timeout = 5000;");
-                if (!jdbcUrl.contains(":memory:")) {
-                    st.execute("PRAGMA journal_mode = WAL;");
-                    st.execute("PRAGMA synchronous = NORMAL;");
-                }
+            this.connection = openRawConnection();
+            configurePragmas(this.connection);
+            applySchema(this.connection);
+        }
+    }
+
+    private Connection openRawConnection() throws SQLException {
+        if (externalDriver != null) {
+            Connection conn = externalDriver.connect(jdbcUrl, new Properties());
+            if (conn == null) {
+                throw new SQLException("SQLite 驱动拒绝处理连接地址: " + jdbcUrl);
             }
-            applySchema(connection);
+            return conn;
+        }
+        return DriverManager.getConnection(jdbcUrl);
+    }
+
+    private void configurePragmas(Connection conn) throws SQLException {
+        try (Statement st = conn.createStatement()) {
+            st.execute("PRAGMA foreign_keys = ON;");
+            st.execute("PRAGMA busy_timeout = 5000;");
+            if (!jdbcUrl.contains(":memory:")) {
+                st.execute("PRAGMA journal_mode = WAL;");
+                st.execute("PRAGMA synchronous = NORMAL;");
+            }
         }
     }
 
@@ -178,15 +216,8 @@ public final class DatabaseManager {
             throw new SQLException("数据库已关闭");
         }
         if (connection == null || connection.isClosed()) {
-            connection = DriverManager.getConnection(jdbcUrl);
-            try (Statement st = connection.createStatement()) {
-                st.execute("PRAGMA foreign_keys = ON;");
-                st.execute("PRAGMA busy_timeout = 5000;");
-                if (!jdbcUrl.contains(":memory:")) {
-                    st.execute("PRAGMA journal_mode = WAL;");
-                    st.execute("PRAGMA synchronous = NORMAL;");
-                }
-            }
+            connection = openRawConnection();
+            configurePragmas(connection);
         }
     }
 

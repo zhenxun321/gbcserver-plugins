@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.gbc'
-version = '0.2.0'
+version = '0.3.0'
 
 base {
     archivesName = 'GBCServerPlugin'
@@ -42,9 +42,6 @@ dependencies {
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.2+1.20.1'
     shade 'org.json:json:20250517'
     shade 'org.mindrot:jbcrypt:0.4'
-    shade('org.xerial:sqlite-jdbc:3.45.3.0') {
-        exclude group: 'org.slf4j', module: 'slf4j-api'
-    }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -56,7 +53,6 @@ shadowJar {
     configurations = [project.configurations.shade]
     relocate 'org.json', 'com.gbc.server.libs.org.json'
     relocate 'org.mindrot', 'com.gbc.server.libs.org.mindrot'
-    // 绝不重定位 org.sqlite，否则会破坏 SQLite JDBC 的 JNI 原生库加载。
     exclude 'module-info.class'
     exclude 'META-INF/versions/**/module-info.class'
     exclude 'META-INF/maven/**'

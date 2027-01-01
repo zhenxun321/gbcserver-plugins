@@ -27,6 +27,8 @@ public interface ConfigStore {
 
     long getLong(String path, long def);
 
+    boolean isSet(String path);
+
     void set(String path, Object value);
 
     /**
@@ -166,6 +168,11 @@ public interface ConfigStore {
             } catch (NumberFormatException ignored) {
                 return def;
             }
+        }
+
+        @Override
+        public boolean isSet(String path) {
+            return values.containsKey(path);
         }
 
         @Override

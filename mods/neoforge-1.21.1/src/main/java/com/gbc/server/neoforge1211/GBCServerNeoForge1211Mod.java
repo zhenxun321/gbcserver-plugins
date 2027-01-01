@@ -55,7 +55,7 @@ import java.util.function.Consumer;
  */
 @Mod("gbcserverplugin")
 public final class GBCServerNeoForge1211Mod implements PortablePlatform {
-    private static final String PLUGIN_VERSION = "0.2.0";
+    private static final String PLUGIN_VERSION = "0.3.0";
     private static final Logger LOGGER = LoggerFactory.getLogger("GBCServerPlugin");
     private static final ConfigurationTask.Type WHITELIST_TASK_TYPE =
             new ConfigurationTask.Type(ResourceLocation.fromNamespaceAndPath("gbcserverplugin", "whitelist_check"));

@@ -8,7 +8,7 @@
     {
       "id": "gbcserverplugin",
       "name": "GBCServerPlugin",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "entrypoint": "com.gbc.server.sponge8.GBCServerSponge8Plugin",
       "description": "SpongeAPI 8 (MC 1.16.5) all-in-one portable GBC server plugin.",
       "contributors": [

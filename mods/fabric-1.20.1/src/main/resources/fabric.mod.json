@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "gbcserverplugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": "GBCServerPlugin",
   "description": "Standalone all-in-one GBC whitelist, check-in, points shop, coupon, leaderboard and embedded Web UI mod for Fabric 1.20.1 servers.",
   "authors": ["GBCServer"],

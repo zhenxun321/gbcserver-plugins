@@ -10,14 +10,14 @@ import com.gbc.server.model.Models;
 import com.gbc.server.scheduler.SchedulerCompat;
 import com.gbc.server.service.GbcService;
 import com.gbc.server.service.ItemDeliveryService;
-import com.gbc.server.storage.DatabaseManager;
+import com.gbc.server.storage.GbcRepository;
+import com.gbc.server.storage.StorageFactory;
 import com.gbc.server.web.EmbeddedWebServer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.json.JSONObject;
 
-import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -30,7 +30,7 @@ import java.util.logging.Level;
  */
 public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServer.ServerBridge {
     private SchedulerCompat scheduler;
-    private DatabaseManager databaseManager;
+    private GbcRepository repository;
     private GbcService gbcService;
     private ItemDeliveryService deliveryService;
     private PlayerEventListener playerListener;
@@ -50,15 +50,14 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         PluginSettings settings = PluginSettings.fromConfig(BukkitConfigAdapter.wrap(getConfig()));
 
         try {
-            File dbFile = new File(getDataFolder(), settings.databaseFilename);
-            this.databaseManager = new DatabaseManager(dbFile);
+            this.repository = StorageFactory.open(getDataFolder(), settings, getLogger());
         } catch (SQLException ex) {
-            getLogger().log(Level.SEVERE, "初始化 SQLite 数据库失败，插件将停用。", ex);
+            getLogger().log(Level.SEVERE, "初始化数据存储失败，插件将停用。", ex);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
-        this.gbcService = new GbcService(databaseManager, settings);
+        this.gbcService = new GbcService(repository, settings);
         this.deliveryService = new ItemDeliveryService(gbcService, scheduler, getLogger());
         this.playerListener = new PlayerEventListener(gbcService, deliveryService, scheduler, getLogger());
         this.shopGuiManager = new ShopGuiManager(gbcService, deliveryService, scheduler, getLogger());
@@ -98,7 +97,8 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         startOrRestartWeb();
 
         getLogger().info("GBCServerPlugin v" + getDescription().getVersion() + "（轻量便携版）已启用"
-                + " [Folia=" + scheduler.isFoliaServer()
+                + " [storage=" + repository.getBackendName()
+                + ", Folia=" + scheduler.isFoliaServer()
                 + ", whitelist=" + settings.whitelistMode
                 + ", signin=" + settings.signInEnabled
                 + ", shop=" + settings.shopEnabled
@@ -115,10 +115,23 @@ public final class GBCServerPlugin extends JavaPlugin implements EmbeddedWebServ
         if (playerListener != null) {
             playerListener.flushAllOnDisable();
         }
-        if (databaseManager != null) {
-            databaseManager.close();
+        if (repository != null) {
+            try {
+                repository.flush();
+            } catch (SQLException ex) {
+                getLogger().log(Level.WARNING, "停服刷盘存储失败", ex);
+            }
+            repository.close();
         }
         getLogger().info("GBCServerPlugin 已停用。");
+    }
+
+    public GbcRepository getRepository() {
+        return repository;
+    }
+
+    public StorageFactory.MigrationResult migrateDatabase(PluginSettings.DatabaseType targetType) throws SQLException {
+        return StorageFactory.migrate(repository, targetType, getDataFolder(), gbcService.getSettings(), getLogger());
     }
 
     public void reloadPluginConfig() {

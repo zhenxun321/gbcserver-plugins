@@ -5,9 +5,17 @@
 # 服务器展示名称（显示在游戏内提示与 Web 页面标题）
 server-name: "GBC Minecraft Server"
 
-# 数据库配置（默认位于 plugins/GBCServerPlugin/gbcserver.db）
+# 数据库配置
+#   type: json（默认，零依赖分文件 JSON 原子存储，存于插件目录/data/）
+#         sqlite（可选，Bukkit系复用服务端内置驱动，Sponge/Mod系可将 sqlite-jdbc 放入 libs/ 或开启自动下载）
 database:
+  type: "json"
+  json-dir: "data"
   filename: "gbcserver.db"
+  sqlite:
+    driver-dir: "libs"
+    auto-download: false
+    driver-url: ""
 
 # 白名单准入模式（默认仅启用此核心功能）：
 #   web_auth - 网页登录授权模式（默认，同 gbcserver-go：玩家在 Web 登录后有效期内可进服）

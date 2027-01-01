@@ -47,7 +47,7 @@ import java.util.concurrent.TimeUnit;
  * GBCServerPlugin Fabric 1.20.1 独立发行版（Java 17，纯服务端模组）。
  */
 public final class GBCServerFabric1201Mod implements DedicatedServerModInitializer, PortablePlatform {
-    private static final String PLUGIN_VERSION = "0.2.0";
+    private static final String PLUGIN_VERSION = "0.3.0";
     private static final Logger LOGGER = LoggerFactory.getLogger("GBCServerPlugin");
 
     private final Path configDir = FabricLoader.getInstance().getConfigDir().resolve("gbcserverplugin");

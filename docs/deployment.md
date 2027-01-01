@@ -12,16 +12,16 @@ English: This guide covers installation, data directory layout, full `config.yml
   - SpongeAPI 7（`1.12.2`）：使用 `GBCServerPlugin-<ver>-sponge-api7-1.12.2.jar`（Java 8）
   - SpongeAPI 8（`1.16.5`）：使用 `GBCServerPlugin-<ver>-sponge-api8-1.16.5.jar`（Java 8 – 17）
   - SpongeAPI 14（`1.21.4`）：使用 `GBCServerPlugin-<ver>-sponge-api14-1.21.4.jar`（Java 21+）
-- **SQLite 驱动**：Bukkit / Legacy 复用服务端内置 `sqlite-jdbc`；Sponge 三个发行版已随包内嵌 `sqlite-jdbc`，均无需额外安装外部数据库或驱动
+- **数据存储与可选 SQLite 驱动**：全部 9 个发行版均默认采用**零依赖多文件原子 JSON 存储**（`data/` 目录），单包体积均约 400 KB，无需外部数据库或驱动；若需切换至 SQLite，Bukkit / Legacy 可直接复用服务端内置 `sqlite-jdbc`，Sponge / Fabric / Forge / NeoForge 可将 `sqlite-jdbc-*.jar` 放入数据目录 `libs/` 或开启 `database.sqlite.auto-download: true`（默认地址自动校验 SHA-256）
 - **网络端口**：默认监听本机 `127.0.0.1:8080`（可在 `config.yml` 中修改）
 
-English: Choose the matching edition JAR for Bukkit/Spigot/Paper/Purpur/Leaves/Folia (`1.13`–`26.4.1` or legacy `1.8.8`–`1.12.2`) or Sponge (API 7/8/14). Bukkit editions reuse server-bundled `sqlite-jdbc`, while Sponge editions bundle `sqlite-jdbc` directly. The embedded Web server listens on `127.0.0.1:8080` by default.
+English: Choose the matching edition JAR for Bukkit/Spigot/Paper/Purpur/Leaves/Folia (`1.13`–`26.4.1` or legacy `1.8.8`–`1.12.2`), Sponge (API 7/8/14), or Fabric/Forge/NeoForge (`1.20.1`/`1.21.1`). All 9 editions default to zero-dependency multi-file atomic JSON storage (~400 KB per JAR). SQLite is optional (`database.type: "sqlite"`): Bukkit editions reuse the server-bundled driver, while Sponge/Mod editions load `libs/sqlite-jdbc-*.jar` or opt-in auto-download with SHA-256 verification. The embedded Web server listens on `127.0.0.1:8080` by default.
 
 ## 安装与首次初始化 / Installation & Initial Setup
 
 1. 从 [GitHub Releases](https://github.com/zhenxun321/gbcserver-plugins/releases) 下载 `GBCServerPlugin-<version>.jar`（或自行执行 `mvn clean test package` 从 `target/` 获取）。
 2. 将 JAR 文件放入 Minecraft 服务端的 `plugins/` 目录，启动或重启服务器。
-3. 首次启动会自动生成 `plugins/GBCServerPlugin/config.yml` 与 `plugins/GBCServerPlugin/gbcserver.db`。
+3. 首次启动会自动生成 `config.yml` 与默认 JSON 数据目录 `data/`（若升级自 v0.2.0 且目录下已存在非空 `gbcserver.db`、同时 `config.yml` 未显式设置 `database.type`，插件会自动沿用 SQLite 模式以保护旧数据）。
 4. 在**服务端控制台**创建 Web 管理员账号（密码长度 8–72 字符）：
 
 ```text
@@ -51,7 +51,12 @@ English: Runtime files reside in `plugins/GBCServerPlugin/` (`config.yml` and SQ
 | 配置项 | 类型 | 默认值 | 允许范围 / 说明 | Web 热改 |
 | --- | --- | --- | --- | :---: |
 | `server-name` | string | `"GBC Minecraft Server"` | 展示在游戏内提示与 Web 页面标题 | 是 |
-| `database.filename` | string | `"gbcserver.db"` | 位于插件数据目录下的 SQLite 文件名（修改需重启） | 否 |
+| `database.type` | string | `"json"` | 存储后端：`json`（默认，零依赖多文件原子 JSON）或 `sqlite`（可选外置驱动，修改需重启） | 否 |
+| `database.json-dir` | string | `"data"` | JSON 模式数据目录名（相对于插件数据目录，修改需重启） | 否 |
+| `database.filename` | string | `"gbcserver.db"` | SQLite 模式数据库文件名（相对于插件数据目录，修改需重启） | 否 |
+| `database.sqlite.driver-dir` | string | `"libs"` | 外置 `sqlite-jdbc-*.jar` 扫描与下载目录（修改需重启） | 否 |
+| `database.sqlite.auto-download` | bool | `false` | SQLite 模式下未找到本地驱动时是否自动从 Maven Central 下载官方 `sqlite-jdbc` 并校验 SHA-256 | 否 |
+| `database.sqlite.driver-url` | string | `""` | 自定义 `sqlite-jdbc` 下载镜像地址（留空使用 Maven Central 官方地址） | 否 |
 | `whitelist.mode` | string | `"web_auth"` | `web_auth`（网页授权进服）/ `static`（静态白名单）/ `off`（关闭） | 是 |
 | `whitelist.web-auth-window-minutes` | int | `30` | `1–1440`，`web_auth` 模式下网页登录后可进服有效时长（分钟） | 是 |
 | `whitelist.auto-create-user-on-join` | bool | `false` | `whitelist.mode: off` 时新玩家首次进服是否自动建档 | 是 |
@@ -77,9 +82,9 @@ English: Runtime files reside in `plugins/GBCServerPlugin/` (`config.yml` and SQ
 | `web.security.max-failed-attempts` | int | `8` | `3–100`，单个 IP 连续登录/注册失败触发锁定的阈值 | 否 |
 | `web.security.lockout-minutes` | int | `10` | `1–1440`，触发防爆破锁定后的冷却时长（分钟） | 否 |
 
-> 修改支持热重载的配置后，可直接执行 `/gbc admin reload` 生效。当 `web.bind-host` 与 `web.port` 未改变时，重载不会重启或中断当前运行中的内嵌 Web 服务；若修改了 `database.filename` 或 `playtime.flush-interval-seconds`，请重启服务器。
+> 修改支持热重载的配置后，可直接执行 `/gbc admin reload` 生效。当 `web.bind-host` 与 `web.port` 未改变时，重载不会重启或中断当前运行中的内嵌 Web 服务；若修改了 `database.*` 或 `playtime.flush-interval-seconds`，请重启服务器。
 
-English: Settings marked as live-editable can be updated directly from `/admin` and persisted to `config.yml` without restarting. Running `/gbc admin reload` reloads `config.yml` without interrupting the Web server unless `web.bind-host`, `web.port`, or `web.enabled` changed. Changing `database.filename` or `playtime.flush-interval-seconds` requires a server restart.
+English: Settings marked as live-editable can be updated directly from `/admin` and persisted to `config.yml` without restarting. Running `/gbc admin reload` reloads `config.yml` without interrupting the Web server unless `web.bind-host`, `web.port`, or `web.enabled` changed. Changing `database.*` or `playtime.flush-interval-seconds` requires a server restart.
 
 ## 反向代理与 HTTPS 配置 / Reverse Proxy & HTTPS
 
@@ -130,8 +135,8 @@ English: Keep `web.bind-host: "127.0.0.1"` and set `web.trust-proxy-headers: tru
 
 ## 备份、迁移与安全建议 / Backup, Migration & Security
 
-- **冷备与迁移**：先停服（确保 SQLite WAL 日志合并回 `gbcserver.db`），完整复制 `plugins/GBCServerPlugin/` 目录（含 `config.yml` 与 `gbcserver.db`）至备份位置或新服务器，再启动服务端。
-- **文件权限**：`gbcserver.db` 包含玩家与管理员的 bcrypt 密码哈希及业务数据，请将 `plugins/GBCServerPlugin/` 目录权限限制为仅 Minecraft 运行用户可读（Linux 可执行 `chmod 700` 与 `chmod 600`）。
+- **冷备与迁移**：先停服（确保 JSON 缓存刷盘或 SQLite WAL 日志合并回 `gbcserver.db`），完整复制数据目录（含 `config.yml`、`data/` 或 `gbcserver.db`）至备份位置或新服务器，再启动服务端。如需在 JSON 与 SQLite 之间互迁，可在运行中执行 `/gbc admin db migrate <json|sqlite>`，完成后修改 `config.yml` 的 `database.type` 并重启。
+- **文件权限**：`data/users.json`、`data/admin.json` 或 `gbcserver.db` 包含玩家与管理员的 bcrypt 密码哈希及业务数据，请将插件数据目录权限限制为仅 Minecraft 运行用户可读（Linux 可执行 `chmod 700` 与 `chmod 600`）。
 - **隐藏管理入口**：公网部署建议将 `web.admin-path` 修改为不易猜测的自定义路径（如 `/console-8x2k`），修改后玩家首页会自动隐藏默认的管理后台入口链接。
 - **防无密码白名单抢注**：管理员通过 `/gbc admin whitelist add <玩家>` 预先添加的无密码白名单账号，不允许在公开网页注册页被直接抢注；玩家须先由管理员重置密码或在进服后使用 `/gbc passwd <密码>` 自行设定密码。
 

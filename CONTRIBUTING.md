@@ -5,14 +5,14 @@
 ## 1. 仓库结构与单一真源
 
 - **6 模块 Maven 架构**：
-  - `core/`：平台无关核心（`ConfigStore`/`YamlFileConfigStore`、`PluginSettings`、`Models`、`GbcService`、`DatabaseManager`、`PasswordUtil`、`EmbeddedWebServer`、`PortablePlatform`、`PortableRuntime`），内置前端资源位于 `core/src/main/resources/web/`，Sponge 默认配置位于 `core/src/main/resources/default-config.yml`；以 **Java 8**（`release=8`）编译。
+  - `core/`：平台无关核心（`ConfigStore`/`YamlFileConfigStore`、`PluginSettings`、`Models`、`GbcService`、`GbcRepository`/`JsonRepository`/`SqliteRepository`/`StorageFactory`/`SqliteDriverLoader`/`DatabaseManager`、`PasswordUtil`、`EmbeddedWebServer`、`PortablePlatform`、`PortableRuntime`），内置前端资源位于 `core/src/main/resources/web/`，Sponge/Mod 默认配置位于 `core/src/main/resources/default-config.yml`；以 **Java 8**（`release=8`）编译。
   - `bukkit/`：现代 Bukkit 系发行版（Bukkit / Spigot / Paper / Purpur / Leaves / **Folia**，`1.13` – `26.4.1`），基于 Spigot `1.13.2` API + Java 8 字节码，含 `Registry.MATERIAL` 反射回退、`folia-supported: true` 与 `sqlite-jdbc` `provided` 作用域。
   - `bukkit-legacy/`：低版本 Bukkit 系发行版（Bukkit / Spigot / Paper，`1.8.8` – `1.12.2`），基于 Spigot `1.8.8` API + Java 8 字节码，不声明 `api-version`，支持 `MATERIAL` 与 `MATERIAL:data`，规避 `1.9+`/`1.12+`/`1.13+` API。
-  - `sponge-api7/`：SpongeAPI `7.4.0`（MC `1.12.2`，Java 8），含 `mcmod.info`，随包内嵌 `sqlite-jdbc`（不重定位 `org.sqlite`，排除 `org.slf4j:slf4j-api`）。
-  - `sponge-api8/`：SpongeAPI `8.2.0`（MC `1.16.5`，Java 8），含 `META-INF/sponge_plugins.json`，随包内嵌 `sqlite-jdbc`。
-  - `sponge-api14/`：SpongeAPI `14.0.0`（MC `1.21.4`，Java 21），含 `META-INF/sponge_plugins.json`，随包内嵌 `sqlite-jdbc`。
+  - `sponge-api7/`：SpongeAPI `7.4.0`（MC `1.12.2`，Java 8），含 `mcmod.info`，默认零依赖 JSON 存储（不随包内嵌 `sqlite-jdbc`）。
+  - `sponge-api8/`：SpongeAPI `8.2.0`（MC `1.16.5`，Java 8），含 `META-INF/sponge_plugins.json`，默认零依赖 JSON 存储（不随包内嵌 `sqlite-jdbc`）。
+  - `sponge-api14/`：SpongeAPI `14.0.0`（MC `1.21.4`，Java 21），含 `META-INF/sponge_plugins.json`，默认零依赖 JSON 存储（不随包内嵌 `sqlite-jdbc`）。
 - **4 模块 Gradle 模组架构（`mods/`）**：
-  - `mods/fabric-1.20.1/`、`mods/fabric-1.21.1/`、`mods/forge-1.20.1/`、`mods/neoforge-1.21.1/`：直接复用 `core/src/main/java` 与 `core/src/main/resources`，通过 `PortablePlatform` + `PortableRuntime` 提供与 Sponge 版一致的完整白名单、内嵌 Web 门户、签到、商城、兑换码与排行榜功能；随包内嵌 `sqlite-jdbc`（绝不重定位 `org.sqlite`，排除 `org.slf4j:slf4j-api` 与 `module-info.class`）。
+  - `mods/fabric-1.20.1/`、`mods/fabric-1.21.1/`、`mods/forge-1.20.1/`、`mods/neoforge-1.21.1/`：直接复用 `core/src/main/java` 与 `core/src/main/resources`，通过 `PortablePlatform` + `PortableRuntime` 提供与 Sponge 版一致的完整白名单、内嵌 Web 门户、签到、商城、兑换码与排行榜功能；默认零依赖 JSON 存储（不随包内嵌 `sqlite-jdbc`，排除 `module-info.class`）。
   - `mods/build-mods.ps1` / `mods/build-mods.sh`：若未检测到全局 Gradle，自动拉取 Gradle 8.10.2 至 `~/.gbc-toolchains/gradle-8.10.2`，仅命令行调用、绝不注册或修改任何系统/用户环境变量。
 - **依赖重定位**：所有发行版均将 `org.json` 与 `org.mindrot` 重定位至 `com.gbc.server.libs.*`，避免与服务端或其他插件冲突。
 - **版本号唯一真源**：根 `pom.xml` 及各子模块 `<parent><version>`；`bukkit`/`bukkit-legacy` 的 `plugin.yml` 通过 `${project.version}` 过滤自动同步，Sponge 元数据文件（`mcmod.info` / `sponge_plugins.json`）与 `mods/` 下各模块 `build.gradle` / `fabric.mod.json` / `mods.toml` / `neoforge.mods.toml` / 主类常量及构建脚本在升级版本时须同步更新。
@@ -37,7 +37,7 @@
    - 修改密码、封禁/删除玩家或通过 `/gbc admin webpass` 重置管理员后，必须立即吊销对应内存会话；会话表与防爆破表必须保持容量上限与定时清理。
 3. **并发、Folia / Sponge 兼容与数据一致性**：
    - HTTP 工作线程严禁直接调用非线程安全的服务端 API，须通过线程安全快照或主线程缓存元数据访问，并经 `SchedulerCompat`（Bukkit/Folia）或 `PortablePlatform.runMain(...)`（Sponge）调度回主线程/实体线程。
-   - 所有涉及积分、库存、签到、兑换码核销与离线待发账本的写入必须在 `DatabaseManager.inTransaction(...)` 单事务内原子完成；物品发货须持锁至数据库核销结束，并在发奖前校验背包空位。
+   - 所有涉及积分、库存、签到、兑换码核销与离线待发账本的写入必须通过 `GbcRepository` 在单锁/单事务内原子完成（JSON 后端使用临时文件 + `fsync` + `.bak` 原子替换并在写盘失败时回滚内存，SQLite 后端使用 `DatabaseManager.inTransaction(...)`）；物品发货须持锁至存储核销结束，并在发奖前校验背包空位。
    - 兑换码有效期解析异常或封禁玩家核销必须坚持 fail-closed。
 4. **提交禁止项**：
    - 严禁提交运行数据、凭据或本地构建产物（`target/`、`*.db`、`*.db-wal`、`*.db-shm`、`*.jar`）。
@@ -53,7 +53,7 @@ pwsh -NoProfile -File mods/build-mods.ps1
 pwsh -NoProfile -File scripts/verify-dist.ps1 -UpdateChecksums
 ```
 
-确认 `node scripts/check-i18n.cjs` 输出 `Total missing i18n strings: 0`，全部单元测试（`ConfigStoreTest` + `GbcServiceTest`）通过，且 `target/dist/` 下全部 9 个发行版 JAR 通过 `verify-dist.ps1` 二次校验（字节码版本、重定位 `com.gbc.server.libs.*`、`org.sqlite` 未重定位且含 JNI 原生库、无 `module-info.class` 冲突及对应平台元数据）。
+确认 `node scripts/check-i18n.cjs` 输出 `Total missing i18n strings: 0`，全部单元测试（`ConfigStoreTest` + `JsonRepositoryTest` + `GbcServiceTest`）通过，且 `target/dist/` 下全部 9 个发行版 JAR 通过 `verify-dist.ps1` 二次校验（字节码版本、重定位 `com.gbc.server.libs.*`、未内嵌 `org.sqlite`、无 `module-info.class` 冲突及对应平台元数据）。
 
 ## 4. 文档时效性同步门禁（发版前必查）
 

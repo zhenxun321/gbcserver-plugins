@@ -1,6 +1,6 @@
 #requires -Version 7.0
 param(
-    [string]$Version = '0.2.0',
+    [string]$Version = '0.3.0',
     [switch]$UpdateChecksums
 )
 
@@ -9,15 +9,15 @@ $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $distDir = Join-Path $repoRoot 'target\dist'
 
 $targets = @(
-    @{ Name = "GBCServerPlugin-$Version-bukkit-1.13-26.4.1.jar";        Class = 'com/gbc/server/GBCServerPlugin.class';                             Major = 52; Meta = 'plugin.yml';               EmbedSqlite = $false; NoModuleInfo = $false }
-    @{ Name = "GBCServerPlugin-$Version-bukkit-legacy-1.8.8-1.12.2.jar"; Class = 'com/gbc/server/GBCServerPlugin.class';                             Major = 52; Meta = 'plugin.yml';               EmbedSqlite = $false; NoModuleInfo = $false }
-    @{ Name = "GBCServerPlugin-$Version-sponge-api7-1.12.2.jar";        Class = 'com/gbc/server/sponge7/GBCServerSponge7Plugin.class';              Major = 52; Meta = 'mcmod.info';               EmbedSqlite = $true;  NoModuleInfo = $true  }
-    @{ Name = "GBCServerPlugin-$Version-sponge-api8-1.16.5.jar";        Class = 'com/gbc/server/sponge8/GBCServerSponge8Plugin.class';              Major = 52; Meta = 'META-INF/sponge_plugins.json'; EmbedSqlite = $true; NoModuleInfo = $true }
-    @{ Name = "GBCServerPlugin-$Version-sponge-api14-1.21.4.jar";       Class = 'com/gbc/server/sponge14/GBCServerSponge14Plugin.class';            Major = 65; Meta = 'META-INF/sponge_plugins.json'; EmbedSqlite = $true; NoModuleInfo = $true }
-    @{ Name = "GBCServerPlugin-$Version-fabric-1.20.1.jar";             Class = 'com/gbc/server/fabric1201/GBCServerFabric1201Mod.class';           Major = 61; Meta = 'fabric.mod.json';          EmbedSqlite = $true;  NoModuleInfo = $true  }
-    @{ Name = "GBCServerPlugin-$Version-fabric-1.21.1.jar";             Class = 'com/gbc/server/fabric1211/GBCServerFabric1211Mod.class';           Major = 65; Meta = 'fabric.mod.json';          EmbedSqlite = $true;  NoModuleInfo = $true  }
-    @{ Name = "GBCServerPlugin-$Version-forge-1.20.1.jar";              Class = 'com/gbc/server/forge1201/GBCServerForge1201Mod.class';             Major = 61; Meta = 'META-INF/mods.toml';       EmbedSqlite = $true;  NoModuleInfo = $true  }
-    @{ Name = "GBCServerPlugin-$Version-neoforge-1.21.1.jar";           Class = 'com/gbc/server/neoforge1211/GBCServerNeoForge1211Mod.class';       Major = 65; Meta = 'META-INF/neoforge.mods.toml'; EmbedSqlite = $true; NoModuleInfo = $true }
+    @{ Name = "GBCServerPlugin-$Version-bukkit-1.13-26.4.1.jar";        Class = 'com/gbc/server/GBCServerPlugin.class';                             Major = 52; Meta = 'plugin.yml';               NeedDefaultConfig = $false; NoModuleInfo = $false }
+    @{ Name = "GBCServerPlugin-$Version-bukkit-legacy-1.8.8-1.12.2.jar"; Class = 'com/gbc/server/GBCServerPlugin.class';                             Major = 52; Meta = 'plugin.yml';               NeedDefaultConfig = $false; NoModuleInfo = $false }
+    @{ Name = "GBCServerPlugin-$Version-sponge-api7-1.12.2.jar";        Class = 'com/gbc/server/sponge7/GBCServerSponge7Plugin.class';              Major = 52; Meta = 'mcmod.info';               NeedDefaultConfig = $true;  NoModuleInfo = $true  }
+    @{ Name = "GBCServerPlugin-$Version-sponge-api8-1.16.5.jar";        Class = 'com/gbc/server/sponge8/GBCServerSponge8Plugin.class';              Major = 52; Meta = 'META-INF/sponge_plugins.json'; NeedDefaultConfig = $true; NoModuleInfo = $true }
+    @{ Name = "GBCServerPlugin-$Version-sponge-api14-1.21.4.jar";       Class = 'com/gbc/server/sponge14/GBCServerSponge14Plugin.class';            Major = 65; Meta = 'META-INF/sponge_plugins.json'; NeedDefaultConfig = $true; NoModuleInfo = $true }
+    @{ Name = "GBCServerPlugin-$Version-fabric-1.20.1.jar";             Class = 'com/gbc/server/fabric1201/GBCServerFabric1201Mod.class';           Major = 61; Meta = 'fabric.mod.json';          NeedDefaultConfig = $true;  NoModuleInfo = $true  }
+    @{ Name = "GBCServerPlugin-$Version-fabric-1.21.1.jar";             Class = 'com/gbc/server/fabric1211/GBCServerFabric1211Mod.class';           Major = 65; Meta = 'fabric.mod.json';          NeedDefaultConfig = $true;  NoModuleInfo = $true  }
+    @{ Name = "GBCServerPlugin-$Version-forge-1.20.1.jar";              Class = 'com/gbc/server/forge1201/GBCServerForge1201Mod.class';             Major = 61; Meta = 'META-INF/mods.toml';       NeedDefaultConfig = $true;  NoModuleInfo = $true  }
+    @{ Name = "GBCServerPlugin-$Version-neoforge-1.21.1.jar";           Class = 'com/gbc/server/neoforge1211/GBCServerNeoForge1211Mod.class';       Major = 65; Meta = 'META-INF/neoforge.mods.toml'; NeedDefaultConfig = $true; NoModuleInfo = $true }
 )
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -45,10 +45,10 @@ foreach ($t in $targets) {
         if ($entries | Where-Object { $_ -like 'org/mindrot/*' } | Select-Object -First 1) { $errors.Add('unrelocated org/mindrot leak') }
         if ($entries | Where-Object { $_ -like 'org/slf4j/*' } | Select-Object -First 1) { $errors.Add('unexpected org/slf4j bundled') }
 
-        if ($t.EmbedSqlite) {
-            if (-not ($entries | Where-Object { $_ -like 'org/sqlite/JDBC.class' } | Select-Object -First 1)) { $errors.Add('missing unrelocated org/sqlite/JDBC.class') }
-            if (-not ($entries | Where-Object { $_ -like 'org/sqlite/native/*' } | Select-Object -First 1)) { $errors.Add('missing sqlite native JNI libs') }
-            if ($entries | Where-Object { $_ -like 'com/gbc/server/libs/org/sqlite/*' } | Select-Object -First 1) { $errors.Add('org.sqlite must NOT be relocated') }
+        if ($entries | Where-Object { $_ -like 'org/sqlite/*' -or $_ -like 'com/gbc/server/libs/org/sqlite/*' } | Select-Object -First 1) {
+            $errors.Add('unexpected org/sqlite bundled (SQLite driver must be external/optional)')
+        }
+        if ($t.NeedDefaultConfig) {
             if (-not $entrySet.Contains('default-config.yml')) { $errors.Add('missing default-config.yml') }
         }
         if ($t.NoModuleInfo) {

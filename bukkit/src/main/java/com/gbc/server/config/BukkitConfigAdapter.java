@@ -42,6 +42,11 @@ public final class BukkitConfigAdapter implements ConfigStore {
     }
 
     @Override
+    public boolean isSet(String path) {
+        return config.isSet(path);
+    }
+
+    @Override
     public void set(String path, Object value) {
         config.set(path, value);
     }
